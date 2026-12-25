@@ -200,6 +200,35 @@ Lệnh in ra một link dạng `https://<tên-ngẫu-nhiên>.trycloudflare.com`;
 - Trong Zalo / Messenger không cài được, phải mở link bằng Safari / Chrome trước.
 - App đã cài gắn với đúng địa chỉ lúc cài. Link trycloudflare đổi thì phải cài lại; muốn cài một lần dùng mãi thì cần link cố định.
 
+### 4.2. Tự đẩy lên Cloudflare Workers (link cố định, chơi 24/7 không cần bật máy)
+
+Dự án đã cấu hình sẵn **Cloudflare Workers + Durable Objects (SQLite) + Static Assets** ở [wrangler.jsonc](wrangler.jsonc) và `packages/worker/`. Tài khoản Cloudflare **gói miễn phí (Free)** dùng được đầy đủ cả giao diện lẫn phòng chơi online (WebSocket).
+
+Chỉ cần có **Node.js ≥ 20** và tài khoản [Cloudflare](https://dash.cloudflare.com):
+
+```bash
+npm install
+```
+
+```bash
+npx wrangler login
+```
+
+*(Lệnh trên mở trình duyệt để đăng nhập Cloudflare — chỉ cần làm 1 lần duy nhất trên máy đó.)*
+
+Sau đó đẩy game lên:
+
+```bash
+npm run deploy
+```
+
+Wrangler sẽ tự build giao diện, đóng gói Durable Object và in ra đường link dạng `https://meo-no.<tên-miền-phụ>.workers.dev`. Gửi link đó cho bạn bè mở chơi trực tiếp hoặc cài PWA lên màn hình chính.
+
+- **Chạy thử bản Cloudflare trên máy trước khi đẩy**: `npm run dev:cf` (mở `http://localhost:8787`).
+- **Tài khoản Cloudflare mới tinh**: nếu chưa từng tạo subdomain `*.workers.dev`, ở lần deploy đầu tiên Wrangler sẽ hỏi để tạo miễn phí (bấm `y`) hoặc vào Cloudflare Dashboard → *Workers & Pages* bật một lần.
+- **Đổi tên địa chỉ web**: sửa trường `"name"` trong `wrangler.jsonc` rồi chạy lại `npm run deploy`.
+- **Cập nhật phiên bản mới sau này**: chỉ cần `git pull && npm install && npm run deploy`.
+
 ---
 
 ## 5. Hiện trạng dự án (tới 2026-12-25)

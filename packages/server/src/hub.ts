@@ -2,9 +2,11 @@ import { cryptoRng, type Rng } from '@meo-no/engine';
 import { PROTOCOL_VERSION, type C2S, type S2C } from '@meo-no/protocol';
 import { newPlayerId, newRoomCode, newToken } from './ids';
 import type { ServerOptions } from './options';
-import { appendJsonLine, loadState, saveState, writeJsonLines } from './persistence';
-import { Room, RoomError, type RoomDeps, type SerializedRoom } from './room';
+import { Room, RoomError, type GameRecord, type LoggedBatch, type RoomDeps, type SerializedRoom } from './room';
 import { parseC2S, sanitizeName } from './validate';
+
+/** Khoảng gom nhiều lần lưu liên tiếp xuống ổ đĩa (Node). */
+const SAVE_DEBOUNCE_MS = 150;
 
 /** Kết nối trừu tượng (WebSocket thật hoặc giả lập trong test). */
 export interface Conn {
@@ -12,18 +14,34 @@ export interface Conn {
   close(code?: number, reason?: string): void;
 }
 
-interface Session {
+export interface Session {
   token: string;
   playerId: string;
   name: string;
   roomCode: string | null;
 }
 
-interface SavedState {
+export interface SavedState {
   version: 1;
   savedAt: number;
   sessions: Session[];
   rooms: SerializedRoom[];
+}
+
+/** Lớp lưu trữ tách khỏi ổ đĩa để Hub chạy được trên cả Node (file) và Cloudflare Durable Object (SQLite). */
+export interface HubStorage {
+  load(): SavedState | null;
+  save(data: SavedState): void;
+  recordGame?(record: GameRecord, log: LoggedBatch[]): void;
+  /** Lưu ngay không tạo setTimeout gom đợt (tránh giữ Durable Object thức khi rảnh). */
+  immediate?: boolean;
+}
+
+export interface AttachOptions {
+  /** Khôi phục phiên cho WebSocket còn mở sau khi Durable Object tỉnh dậy từ hibernation. */
+  initialToken?: string;
+  /** Báo cho lớp vận chuyển lưu token gắn với WebSocket ngay sau khi hello thành công. */
+  onHello?: (session: { token: string; playerId: string }) => void;
 }
 
 /**
@@ -35,21 +53,32 @@ export class Hub {
   private byPlayer = new Map<string, Session>();
   private conns = new Map<string, Conn>(); // playerId → kết nối hiện tại
   rooms = new Map<string, Room>();
-  private saveTimer: NodeJS.Timeout | undefined;
+  private saveTimer: ReturnType<typeof setTimeout> | undefined;
   private rng: Rng = cryptoRng();
   private stopped = false;
 
   constructor(
     private opts: ServerOptions,
     private now: () => number = Date.now,
+    private storage: HubStorage | null = null,
   ) {
-    if (opts.dataDir) this.restore();
+    if (storage) this.restore();
   }
 
   // ---------- Kết nối ----------
 
-  attach(conn: Conn) {
+  attach(conn: Conn, attachOpts?: AttachOptions) {
     let session: Session | null = null;
+    if (attachOpts?.initialToken) {
+      const restored = this.sessions.get(attachOpts.initialToken);
+      if (restored) {
+        session = restored;
+        this.conns.set(restored.playerId, conn);
+        const room = this.roomOf(restored);
+        if (room) room.setOnline(restored.playerId, true);
+        else restored.roomCode = null;
+      }
+    }
     const reply = (msg: S2C) => conn.send(JSON.stringify(msg));
     return {
       message: (raw: string) => {
@@ -58,6 +87,7 @@ export class Hub {
         if (msg.t === 'ping') return reply({ t: 'pong', serverNow: this.now() });
         if (msg.t === 'hello') {
           session = this.hello(conn, msg);
+          attachOpts?.onHello?.({ token: session.token, playerId: session.playerId });
           return;
         }
         if (!session) return reply({ t: 'error', code: 'BAD_REQUEST', message: 'Cần gửi hello trước' });
@@ -215,10 +245,9 @@ export class Hub {
         this.changed();
       },
       gameFinished: (_room, record, log) => {
-        if (!this.opts.dataDir) return;
+        if (!this.storage?.recordGame) return;
         try {
-          appendJsonLine(this.opts.dataDir, 'results.jsonl', record);
-          writeJsonLines(`${this.opts.dataDir}/games`, `${record.gameId}.jsonl`, log);
+          this.storage.recordGame(record, log);
         } catch (e) {
           console.error('[hub] không ghi được kết quả ván', e);
         }
@@ -229,15 +258,20 @@ export class Hub {
   // ---------- Lưu trữ ----------
 
   private changed() {
-    if (!this.opts.dataDir || this.saveTimer || this.stopped) return;
+    if (!this.storage || this.stopped) return;
+    if (this.storage.immediate) {
+      this.flush();
+      return;
+    }
+    if (this.saveTimer) return;
     this.saveTimer = setTimeout(() => {
       this.saveTimer = undefined;
       this.flush();
-    }, 150);
+    }, SAVE_DEBOUNCE_MS);
   }
 
   flush() {
-    if (!this.opts.dataDir) return;
+    if (!this.storage) return;
     clearTimeout(this.saveTimer);
     this.saveTimer = undefined;
     const data: SavedState = {
@@ -247,14 +281,14 @@ export class Hub {
       rooms: [...this.rooms.values()].map((r) => r.serialize()),
     };
     try {
-      saveState(this.opts.dataDir, data);
+      this.storage.save(data);
     } catch (e) {
       console.error('[hub] lưu trạng thái thất bại', e);
     }
   }
 
   private restore() {
-    const data = loadState<SavedState>(this.opts.dataDir!);
+    const data = this.storage?.load();
     if (!data || data.version !== 1) return;
     for (const s of data.sessions) {
       this.sessions.set(s.token, { ...s });

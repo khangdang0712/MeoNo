@@ -7,13 +7,20 @@
     "packages/engine",
     "packages/protocol",
     "packages/server",
-    "packages/client"
+    "packages/client",
+    "packages/worker"
   ],
   "scripts": {
-    "build": "npm run build -w @meo-no/engine && npm run build -w @meo-no/client && npm run typecheck -w @meo-no/server",
+    "build": "npm run build -w @meo-no/engine && npm run build -w @meo-no/client && npm run typecheck -w @meo-no/server && npm run typecheck -w @meo-no/worker",
     "test": "npm test -w @meo-no/engine && npm test -w @meo-no/server",
     "dev:client": "npm run dev -w @meo-no/client",
     "dev:server": "npm run dev -w @meo-no/server",
+    "dev:cf": "npm run build -w @meo-no/client && wrangler dev",
+    "cf:types": "wrangler types packages/worker/worker-configuration.d.ts",
+    "deploy": "npm run build && wrangler deploy",
     "start": "npm start -w @meo-no/server"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
   }
 }

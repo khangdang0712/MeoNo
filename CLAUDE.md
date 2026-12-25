@@ -11,6 +11,7 @@ Cài đặt trên máy mới, chạy, tunnel, hiện trạng dự án và việc
 | `packages/engine` | Luật chơi thuần: reducer `applyAction(state, action, {rng, now})` + `tick` / `nextDeadline`, góc nhìn từng người `getPlayerView`, bot `chooseBotAction`. Không I/O, không DOM. |
 | `packages/protocol` | Kiểu tin nhắn client ↔ server. |
 | `packages/server` | Node + `ws`: `Hub` / `Room`, chạy engine, bot, máy chơi thay khi mất kết nối, lưu phiên vào `data/`. |
+| `packages/worker` | Cloudflare Workers + Durable Object (`GameHub`): dùng lại `Hub` của `packages/server` với WebSocket Hibernation, lưu trạng thái vào SQLite và phục vụ client tĩnh (`wrangler.jsonc`). |
 | `packages/client` | React 19 + Vite. Chơi với máy (`session/local.ts` chạy engine ngay trên trình duyệt) và online (`session/online.ts`). |
 
 **Server là nguồn sự thật duy nhất.** Client chỉ hiển thị `PlayerView` và gửi ý định (`Intent`). Mọi luật (lá nào đánh được, mục tiêu hợp lệ…) lấy từ helper của engine (`view.ts`), **không tự viết lại luật ở client**.
@@ -19,10 +20,13 @@ Cài đặt trên máy mới, chạy, tunnel, hiện trạng dự án và việc
 
 ```bash
 npm test            # vitest: engine + server
-npm run build       # build engine + client, typecheck server
+npm run build       # build engine + client, typecheck server + worker
 npm start           # server :8787, phục vụ luôn client đã build
 npm run dev:client  # Vite :5173 (hot reload)
 npm run dev:server
+npm run dev:cf      # chạy thử Cloudflare Worker + Durable Object trên máy
+npm run deploy      # build và đẩy lên Cloudflare Workers (wrangler deploy)
+npm run cf:types    # sinh lại type binding sau khi sửa wrangler.jsonc
 ```
 
 - Typecheck nhanh client: `npx tsc --noEmit -p packages/client`.

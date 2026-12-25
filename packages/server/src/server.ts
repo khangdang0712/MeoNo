@@ -4,6 +4,7 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { Hub } from './hub';
 import { DEFAULT_OPTIONS, type ServerOptions } from './options';
+import { createFileStorage } from './persistence';
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -25,7 +26,7 @@ export interface RunningServer {
 
 export async function startServer(partial: Partial<ServerOptions> = {}): Promise<RunningServer> {
   const opts: ServerOptions = { ...DEFAULT_OPTIONS, ...partial };
-  const hub = new Hub(opts);
+  const hub = new Hub(opts, Date.now, opts.dataDir ? createFileStorage(opts.dataDir) : null);
   const staticRoot = opts.staticDir ? resolve(opts.staticDir) : null;
 
   const http = createServer((req, res) => serveHttp(req, res, staticRoot, hub));

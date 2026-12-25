@@ -40,7 +40,7 @@ export const DEFAULT_OPTIONS: ServerOptions = {
   autoLobbyMs: 8_000,
 };
 
-export function optionsFromEnv(env: NodeJS.ProcessEnv): Partial<ServerOptions> {
+export function optionsFromEnv(env: Record<string, string | undefined>): Partial<ServerOptions> {
   const num = (k: string) => (env[k] !== undefined && env[k] !== '' ? Number(env[k]) : undefined);
   const o: Partial<ServerOptions> = {};
   if (num('PORT') !== undefined) o.port = num('PORT');

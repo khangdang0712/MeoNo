@@ -33,7 +33,7 @@ export function cryptoRng(): Rng {
       // rejection sampling để tránh lệch phân phối
       const limit = Math.floor(0x100000000 / maxExclusive) * maxExclusive;
       for (;;) {
-        globalThis.crypto.getRandomValues(buf);
+        crypto.getRandomValues(buf);
         if (buf[0] < limit) return buf[0] % maxExclusive;
       }
     },

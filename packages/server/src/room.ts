@@ -115,10 +115,10 @@ export class Room {
   private log: LoggedBatch[] = [];
   private botMem: Record<string, BotMemory> = {};
   private recent = new Map<string, Map<string, Ack>>();
-  private deadlineTimer: NodeJS.Timeout | undefined;
-  private botTimer: NodeJS.Timeout | undefined;
-  private memberTimers = new Map<string, NodeJS.Timeout>();
-  private lobbyTimer: NodeJS.Timeout | undefined;
+  private deadlineTimer: ReturnType<typeof setTimeout> | undefined;
+  private botTimer: ReturnType<typeof setTimeout> | undefined;
+  private memberTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private lobbyTimer: ReturnType<typeof setTimeout> | undefined;
   /** Ván đã kết thúc: mốc phòng tự quay về phòng chờ. */
   private lobbyAt: number | null = null;
   private closedFlag = false;

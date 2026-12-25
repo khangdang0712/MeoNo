@@ -1,5 +1,6 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { HubStorage, SavedState } from './hub';
 
 const STATE_FILE = 'state.json';
 
@@ -30,4 +31,16 @@ export function appendJsonLine(dir: string, file: string, record: unknown): void
 export function writeJsonLines(dir: string, file: string, records: unknown[]): void {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, file), records.map((r) => JSON.stringify(r)).join('\n') + '\n');
+}
+
+/** Lưu trữ trạng thái Hub ra thư mục trên đĩa (dùng cho bản server Node). */
+export function createFileStorage(dir: string): HubStorage {
+  return {
+    load: () => loadState<SavedState>(dir),
+    save: (data) => saveState(dir, data),
+    recordGame: (record, log) => {
+      appendJsonLine(dir, 'results.jsonl', record);
+      writeJsonLines(`${dir}/games`, `${record.gameId}.jsonl`, log);
+    },
+  };
 }
