@@ -1,0 +1,151 @@
+{
+  "_note": "Số lượng MẪU (không phải số lượng thực tế của DuuDuu, chưa xác minh). Logic game không hard-code các số này. Mèo Nổ có 8 lá nhưng mỗi ván chỉ dùng (số người − 1 + số lá Giữ Boom + bom thêm); phần thừa để ngoài ván. 20 lá mèo thường chỉ vào ván khi chủ phòng bật luật combo. Mèo Hố Đen đã bỏ khỏi bộ bài (định nghĩa vẫn giữ trong cards.json; thêm lại vào đây thì nó thay chỗ 1 Mèo Nổ).",
+  "id": "classic",
+  "name": "Bộ bài nền (109 lá)",
+  "cards": [
+    {
+      "cardId": "exploding_kitten",
+      "count": 8
+    },
+    {
+      "cardId": "defuse",
+      "count": 6
+    },
+    {
+      "cardId": "hold_bomb",
+      "count": 1
+    },
+    {
+      "cardId": "nope",
+      "count": 5
+    },
+    {
+      "cardId": "attack",
+      "count": 3
+    },
+    {
+      "cardId": "attack_2",
+      "count": 4
+    },
+    {
+      "cardId": "skip",
+      "count": 4
+    },
+    {
+      "cardId": "skip_all",
+      "count": 2
+    },
+    {
+      "cardId": "reverse",
+      "count": 4
+    },
+    {
+      "cardId": "draw_bottom",
+      "count": 4
+    },
+    {
+      "cardId": "atomic_bomb",
+      "count": 2
+    },
+    {
+      "cardId": "favor",
+      "count": 4
+    },
+    {
+      "cardId": "blindfold",
+      "count": 3
+    },
+    {
+      "cardId": "shuffle",
+      "count": 4
+    },
+    {
+      "cardId": "see_the_future",
+      "count": 4
+    },
+    {
+      "cardId": "see_the_future_5",
+      "count": 2
+    },
+    {
+      "cardId": "alter_the_future",
+      "count": 2
+    },
+    {
+      "cardId": "targeted_attack",
+      "count": 2
+    },
+    {
+      "cardId": "personal_attack",
+      "count": 2
+    },
+    {
+      "cardId": "ill_take_that",
+      "count": 2
+    },
+    {
+      "cardId": "swap_top_bottom",
+      "count": 2
+    },
+    {
+      "cardId": "bury",
+      "count": 2
+    },
+    {
+      "cardId": "dig_deeper",
+      "count": 2
+    },
+    {
+      "cardId": "share_the_future",
+      "count": 2
+    },
+    {
+      "cardId": "mark",
+      "count": 2
+    },
+    {
+      "cardId": "garbage_collection",
+      "count": 2
+    },
+    {
+      "cardId": "cat_muop",
+      "count": 4
+    },
+    {
+      "cardId": "cat_mun",
+      "count": 4
+    },
+    {
+      "cardId": "cat_tam_the",
+      "count": 4
+    },
+    {
+      "cardId": "cat_xiem",
+      "count": 4
+    },
+    {
+      "cardId": "cat_beo",
+      "count": 4
+    },
+    {
+      "cardId": "reveal_future",
+      "count": 2
+    },
+    {
+      "cardId": "clairvoyance",
+      "count": 2
+    },
+    {
+      "cardId": "shuffle_now",
+      "count": 2
+    },
+    {
+      "cardId": "swap_hands",
+      "count": 2
+    },
+    {
+      "cardId": "godcat",
+      "count": 1
+    }
+  ]
+}

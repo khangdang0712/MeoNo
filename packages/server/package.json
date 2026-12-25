@@ -1,0 +1,24 @@
+{
+  "name": "@meo-no/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/ws": "^8.18.2",
+    "typescript": "5.9",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@meo-no/engine": "^0.1.0",
+    "@meo-no/protocol": "^0.1.0",
+    "tsx": "^4.23.16",
+    "ws": "^8.23.4"
+  }
+}

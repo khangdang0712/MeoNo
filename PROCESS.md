@@ -1,0 +1,248 @@
+# Quy trình chuyển dự án Mèo Nổ sang máy khác
+
+Tài liệu này dành cho việc mang dự án sang máy mới rồi chạy và phát triển tiếp. Đọc từ trên xuống, mỗi bước có lệnh copy chạy được.
+
+> Quy tắc viết code cho agent (Claude Code, Codex…) nằm ở [CLAUDE.md](CLAUDE.md). Hướng dẫn chơi và luật nằm ở [README.md](README.md).
+
+---
+
+## 0. Tóm tắt nhanh
+
+| Máy cũ | Máy mới |
+|---|---|
+| 1. Sao lưu code (git push **hoặc** nén thư mục) | 1. Cài Node ≥ 20 (khuyên dùng 24) |
+| 2. Sao lưu `packages/server/data/` nếu muốn giữ phòng và lịch sử ván | 2. Lấy code về, chép lại `data/` (nếu có) |
+| 3. (Tuỳ chọn) chép bộ nhớ Claude Code | 3. `npm install` → `npm run build` → `npm test` → `npm start` |
+| | 4. Mở `http://localhost:8787`. Muốn chơi qua Internet thì chạy `cloudflared` (mục 4) |
+
+Máy hiện tại đã chạy thử với: **Node v24.21.0, npm 11.19.0, cloudflared 2026.10.0**, hệ điều hành Linux.
+
+---
+
+## 1. Trên máy cũ: sao lưu
+
+> Code đã được đưa lên GitHub: **<https://github.com/khangdang0712/MeoNo>** (nhánh `main`). Trước khi rời máy cũ, đẩy nốt các thay đổi mới nhất (cách A). Dữ liệu phòng (`server/data`) không có trên git; muốn giữ thì chép riêng (mục 1.3).
+
+### Cách A: đưa lên Git (khuyên dùng, giữ được lịch sử thay đổi)
+
+Repo đã nối sẵn với `origin` = `https://github.com/khangdang0712/MeoNo`. Mỗi lần muốn đẩy thay đổi mới, chạy trong thư mục dự án:
+
+```bash
+git add -A
+```
+
+```bash
+git commit -m "Mô tả thay đổi"
+```
+
+```bash
+git push
+```
+
+`.gitignore` đã loại sẵn `node_modules`, `dist`, `packages/server/data` và `*.log`. Dữ liệu phòng **không** lên git; muốn giữ thì làm thêm mục 1.3.
+
+### Cách B: nén thư mục (không cần tài khoản git)
+
+Chạy ở thư mục **cha** của `meo-no`. Lệnh này bỏ qua phần tải lại được (`node_modules`, `dist`):
+
+```bash
+tar --exclude='node_modules' --exclude='dist' -czf meo-no.tar.gz meo-no
+```
+
+File nén chỉ vài MB, chép sang máy mới bằng USB, Google Drive, `scp`… tuỳ ý. Mặc định file nén **có kèm** `packages/server/data` (xem 1.3).
+
+### 1.3. Dữ liệu server (tuỳ chọn)
+
+`packages/server/data/` (khoảng 1MB) chứa:
+
+- `state.json`: các phòng và phiên đang mở (người chơi vào lại được sau khi server khởi động lại).
+- `results.jsonl`: lịch sử kết quả các ván.
+- `games/`: nhật ký từng ván.
+
+Không cần thì bỏ qua: server mới sẽ tự tạo lại thư mục trống. Có cần thì chép nguyên thư mục này sang đúng vị trí đó trên máy mới.
+
+### 1.4. Bộ nhớ của Claude Code (tuỳ chọn)
+
+Các quy tắc quan trọng đã nằm trong `CLAUDE.md` nên **không bắt buộc**. Nếu muốn mang theo bộ nhớ (vd nguyên tắc "luôn dùng hàm chung, base, util, const"), chép thư mục:
+
+```bash
+ls ~/.claude/projects/
+```
+
+Tìm thư mục ứng với đường dẫn dự án (hiện là `-home-dev01-claude-session-backup`), chép thư mục `memory/` bên trong sang chỗ tương ứng trên máy mới. Trên máy mới, tên thư mục ứng với đường dẫn mới của dự án.
+
+---
+
+## 2. Trên máy mới: cài đặt
+
+### 2.1. Công cụ cần có
+
+- **Node.js ≥ 20** (khuyên dùng 24 LTS) kèm npm ≥ 10: <https://nodejs.org> hoặc `nvm`.
+- **git**, nếu dùng cách A.
+- **cloudflared**, nếu muốn cho bạn bè chơi qua Internet (mục 4).
+
+Kiểm tra:
+
+```bash
+node -v
+```
+
+```bash
+npm -v
+```
+
+### 2.2. Lấy code về
+
+Cách A (git):
+
+```bash
+git clone https://github.com/khangdang0712/MeoNo.git meo-no
+```
+
+Cách B (file nén):
+
+```bash
+tar -xzf meo-no.tar.gz
+```
+
+Sau đó vào thư mục dự án:
+
+```bash
+cd meo-no
+```
+
+### 2.3. Cài thư viện, build, kiểm tra
+
+```bash
+npm install
+```
+
+```bash
+npm run build
+```
+
+```bash
+npm test
+```
+
+`npm test` phải qua hết: hiện tại là **194 test engine + 27 test server**. Có test hỏng nghĩa là môi trường chưa đúng; thường do Node quá cũ.
+
+---
+
+## 3. Chạy
+
+### 3.1. Chạy để chơi
+
+```bash
+npm start
+```
+
+Mở `http://localhost:8787`. Server vừa phục vụ giao diện đã build, vừa chạy WebSocket ở `/ws`.
+
+- **Cùng mạng Wi-Fi**: các máy khác mở `http://<IP-máy-này>:8787`. Xem IP bằng `ip addr` (Linux), `ipconfig` (Windows) hoặc `ifconfig` (macOS). Nhớ mở cổng 8787 trên tường lửa nếu có.
+- **Cổng 8787 đang bận**: chạy ở cổng khác:
+
+```bash
+PORT=8788 npm start
+```
+
+### 3.2. Chạy để phát triển (tự tải lại khi sửa code)
+
+Chạy server và client ở **hai terminal riêng**:
+
+```bash
+npm run dev:server
+```
+
+```bash
+npm run dev:client
+```
+
+Mở `http://localhost:5173`. Vite tự chuyển tiếp `/ws` sang server ở 8787.
+
+- Bàn mẫu để thử giao diện (chỉ có ở chế độ dev): `http://localhost:5173/?sandbox=many&bots=4`. Danh sách bàn mẫu xem trong `CLAUDE.md`.
+- Sửa `packages/engine`, `engine/config/*.json` hoặc `packages/server` thì phải **khởi động lại server**. Sửa client chỉ cần tải lại trang (khi dev) hoặc `npm run build` (khi chạy `npm start`).
+
+### 3.3. Biến môi trường của server
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `PORT` | `8787` | Cổng HTTP/WebSocket |
+| `HOST` | `0.0.0.0` | Địa chỉ lắng nghe (mặc định cho cả mạng LAN vào) |
+| `DATA_DIR` | `packages/server/data` | Nơi lưu phòng và kết quả; để rỗng thì không lưu |
+| `STATIC_DIR` | `packages/client/dist` | Thư mục giao diện đã build |
+| `AUTOPILOT_AFTER_MS` | `5000` | Mất kết nối giữa ván quá ngần này thì máy chơi thay |
+| `LOBBY_GRACE_MS` | `30000` | Mất kết nối ở phòng chờ quá ngần này thì bị đưa ra khỏi phòng |
+| `FORFEIT_AFTER_MS` | `90000` | Mất kết nối giữa ván quá ngần này thì bị xử thua |
+| `RESTART_GRACE_MS` | `20000` | Ân hạn cho người chơi kết nối lại sau khi server khởi động lại |
+
+---
+
+## 4. Cho bạn bè chơi qua Internet (Cloudflare Tunnel)
+
+Cài `cloudflared`: <https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/>. Rồi, **trong lúc `npm start` đang chạy**, mở terminal khác:
+
+```bash
+cloudflared tunnel --url http://localhost:8787
+```
+
+Lệnh in ra một link dạng `https://<tên-ngẫu-nhiên>.trycloudflare.com`; gửi link đó cho bạn bè (mở được cả trong Zalo/Messenger).
+
+- Link **đổi mỗi lần** chạy lại `cloudflared`, khi đó gửi lại link mới. Link cũ sẽ báo **lỗi 1033**.
+- Lỗi 1033 lúc đang chơi: mạng của máy chạy server bị rớt. Tunnel thường tự nối lại sau vài giây, người chơi chỉ cần tải lại trang.
+- Muốn link cố định thì cần tên miền gắn với tài khoản Cloudflare để tạo *named tunnel* (`cloudflared tunnel create …`).
+
+---
+
+## 5. Hiện trạng dự án (tới 2026-12-25)
+
+### Đã có
+
+- Engine luật chơi đầy đủ:
+  - Các lá cơ bản và mở rộng (Vả, Vả Chỉ Định, Qua Hết Lượt, Đổi Chiều, Che Mắt, Tráo Tay, Thấu Thị, Mèo Thần…).
+  - Combo lá mèo, mặc định tắt.
+  - Bot 3 mức Vừa / Khó / Hủy diệt; máy chơi thay khi mất kết nối.
+- Online: phòng có mã, lobby đổi luật và độ khó máy, tự về phòng chờ sau mỗi ván, lưu phòng qua lần khởi động lại.
+- Giao diện điện thoại:
+  - Bàn chơi tự xoay ngang trong Zalo/Messenger (`html.rotated`), bố cục điện thoại gom về một bộ CSS `html.compact`.
+  - Tay bài gộp lá trùng ×N, tự sắp xếp, lướt ngang có quán tính.
+  - Kéo lá lên bàn để đánh, kéo lá từ cọc xuống tay để rút, có hoạt ảnh đón trước nên mạng chậm vẫn mượt.
+  - Ghế xếp vòng cung quanh thảm; vầng vàng cho người đang tới lượt, vầng xanh lá cho người kế tiếp.
+  - Thông báo "Tới lượt bạn!", rung (Android), giữ màn hình sáng, báo trên tab.
+- Hiệu năng:
+  - Hiệu ứng liên tục chỉ đổi `transform`/`opacity`.
+  - Hình SVG được `memo`.
+  - Một bộ đếm giờ dùng chung (`useNow`).
+  - Tải dần phần bàn chơi.
+
+### Chưa kiểm tra trên máy thật
+
+Đã kiểm tra bằng trình duyệt mô phỏng, cần thử trên điện thoại thật:
+
+- Rung, giữ màn hình sáng, báo trên tab.
+- Kéo lá từ cọc và lướt tay bài trên iPhone/Zalo.
+
+### Ý tưởng đã đề xuất nhưng chưa làm
+
+- Hướng dẫn lần đầu (gợi ý thao tác kéo/chạm cho người mới).
+- Chạm dòng chữ chạy để xem 6–8 sự kiện gần nhất.
+- Tăng cỡ chữ nhỏ (~11px) trên điện thoại.
+- Link tunnel cố định (named tunnel).
+
+### Ghi chú
+
+- Trên server máy cũ còn một phòng thử nghiệm tên "Kiểm thử". Không ảnh hưởng gì; nếu không chép `data/` sang thì máy mới không có phòng này.
+- Thư mục làm việc gốc trên máy cũ là `/home/dev01/claude-session-backup/meo-no`.
+
+---
+
+## 6. Sự cố thường gặp
+
+| Triệu chứng | Cách xử lý |
+|---|---|
+| `npm install` báo lỗi phiên bản | Nâng Node lên ≥ 20 (`node -v`) |
+| `npm start` báo cổng đang bận | Tắt tiến trình đang dùng cổng 8787, hoặc `PORT=8788 npm start` |
+| Mở trang thấy giao diện cũ | Chạy lại `npm run build`, tải lại trang (Ctrl+Shift+R) |
+| Sửa luật / bot mà không thấy thay đổi | Khởi động lại server (`Ctrl+C` rồi `npm start`) |
+| Bạn bè báo lỗi 1033 | Tunnel rớt hoặc link đã đổi. Xem terminal `cloudflared`, gửi lại link mới nếu đã chạy lại |
+| Trong Zalo bàn chơi không xoay ngang | Bình thường: bàn tự xoay bằng CSS khi cầm dọc. Cầm ngang máy để chơi |

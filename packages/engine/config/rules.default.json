@@ -1,0 +1,37 @@
+{
+  "_note": "Bộ luật nền MVP. Mọi giá trị đều có thể ghi đè khi tạo phòng/ván. Thời gian tính bằng mili-giây; 0 = tắt. Số Mèo Nổ = số người − 1 + 1 cho mỗi lá Giữ Boom (+ extraBombs), nên cọc bài luôn còn bom tới khi ván kết thúc và bộ bài không bao giờ phải xáo lại. attack.stacking=true: bị Vả mà Vả tiếp thì người sau nhận số lượt còn nợ + số lượt của lá. deckScaling=byPlayers: bộ bài đầy đủ cho 5 người; ít người hơn thì mỗi loại lá thường giữ theo tỉ lệ (số người + 1)/6, ít nhất 1 lá. handSize=4 (+1 Gỡ Boom) vì bộ bài không còn lá mèo thường.",
+  "minPlayers": 2,
+  "maxPlayers": 5,
+  "handSize": 4,
+  "defusePerPlayer": 1,
+  "explodingCount": {
+    "mode": "playersMinus",
+    "value": 1
+  },
+  "extraBombPerHolder": true,
+  "extraBombs": 0,
+  "deckScaling": "byPlayers",
+  "extraDefusesInDrawPile": 0,
+  "firstPlayer": "random",
+  "nope": {
+    "enabled": true,
+    "reactionWindowMs": 4000
+  },
+  "attack": {
+    "extraTurns": 2,
+    "stacking": true
+  },
+  "combos": {
+    "pair": false,
+    "threeOfAKind": false
+  },
+  "emptyDrawPile": "endTurnWithoutDraw",
+  "eliminatedHand": "discard",
+  "timeouts": {
+    "turnMs": 20000,
+    "favorMs": 15000,
+    "defuseMs": 15000,
+    "reorderMs": 20000,
+    "bombMs": 7000
+  }
+}

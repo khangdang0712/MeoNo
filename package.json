@@ -1,0 +1,19 @@
+{
+  "name": "meo-no",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Mèo Nổ — game thẻ bài online 2–5 người (bộ luật nền cấu hình được)",
+  "workspaces": [
+    "packages/engine",
+    "packages/protocol",
+    "packages/server",
+    "packages/client"
+  ],
+  "scripts": {
+    "build": "npm run build -w @meo-no/engine && npm run build -w @meo-no/client && npm run typecheck -w @meo-no/server",
+    "test": "npm test -w @meo-no/engine && npm test -w @meo-no/server",
+    "dev:client": "npm run dev -w @meo-no/client",
+    "dev:server": "npm run dev -w @meo-no/server",
+    "start": "npm start -w @meo-no/server"
+  }
+}
