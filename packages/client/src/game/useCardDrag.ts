@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { blockTouchScrollWhile, DRAG_THRESHOLD, handCardsTop } from './pointer';
+import { haptic } from './sound';
 import { toStagePoint, toStageRect } from './stage';
 
 /** Chỉ coi là lướt tay bài khi đi ngang rõ rệt (ngang > 2 lần dọc) — kéo xiên về phía bàn vẫn là kéo lá. */
@@ -8,6 +9,16 @@ const PAN_RATIO = 2;
 const LIFT_TO_DRAG = 34;
 /** Nới vùng thả cho dễ trúng, nhất là trên điện thoại. */
 const DROP_SLOP = 24;
+/** Ấn giữ lá đứng yên ngần này (ms) thì nhấc lá lên để kéo đi đâu cũng được (xếp lại thứ tự / đánh). */
+const LONG_PRESS_MS = 350;
+
+/** Xếp lại thứ tự lá trong tay bằng kéo thả (ấn giữ rồi kéo ngang). */
+export interface ReorderHandlers {
+  /** Lá đang được kéo trong vùng tay bài: x (toạ độ sân khấu) để vẽ vạch chèn; null = đã ra khỏi tay bài. */
+  onHover: (x: number | null) => void;
+  /** Thả trong vùng tay bài: xếp lá `iid` vào vị trí ứng với x. */
+  onDrop: (iid: string, x: number) => void;
+}
 
 interface DragState {
   /** null: chạm vào chỗ trống của tay bài — chỉ lướt, không kéo lá. */
@@ -30,6 +41,8 @@ interface DragState {
   vel: number;
   /** Lá bài được chạm (để đo lại chỗ cầm khi chuyển từ lướt sang kéo). */
   el: HTMLElement;
+  /** Hẹn giờ ấn giữ để nhấc lá. */
+  pressTimer: ReturnType<typeof setTimeout> | null;
 }
 
 /**
@@ -47,9 +60,13 @@ export function useCardDrag(
    * không còn nhầm với cọc bài. false: phải thả trúng vùng dropRef (vd bàn tay mèo khi bị Cướp Bài).
    */
   anywhereAbove?: () => boolean,
+  /** Cho phép xếp lại thứ tự lá trong tay: thả lá trong vùng tay bài = đặt lá vào chỗ đó. */
+  reorder?: ReorderHandlers,
 ) {
   const anywhereRef = useRef(anywhereAbove);
   anywhereRef.current = anywhereAbove;
+  const reorderRef = useRef(reorder);
+  reorderRef.current = reorder;
   const [dragIid, setDragIid] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const ghostRef = useRef<HTMLDivElement | null>(null);
@@ -84,9 +101,11 @@ export function useCardDrag(
       ghostRef.current.style.transform = `translate(${p.x - s.offX}px, ${p.y - s.offY}px) rotate(-5deg)`;
     };
     const end = (s: DragState) => {
+      if (s.pressTimer) clearTimeout(s.pressTimer);
       state.current = null;
       setDragIid(null);
       setOver(false);
+      reorderRef.current?.onHover(null);
       if (s.mode === 'pending') return;
       suppressClick.current = true;
       setTimeout(() => (suppressClick.current = false), 0);
@@ -115,6 +134,9 @@ export function useCardDrag(
       const dy = p.y - s.stageY;
       if (s.mode === 'pending') {
         if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+        // Đã di chuyển trước khi đủ thời gian ấn giữ → không nhấc lá nữa, xử lý như lướt / kéo thường
+        if (s.pressTimer) clearTimeout(s.pressTimer);
+        s.pressTimer = null;
         const el = scrollRef?.current;
         const scrollable = !!el && el.scrollWidth > el.clientWidth + 2;
         // Lướt dọc theo tay bài (và tay bài cuộn được) → cuộn; kéo lên / xiên → kéo lá
@@ -149,6 +171,8 @@ export function useCardDrag(
       placeGhost();
       const inside = isOver(e.clientX, e.clientY);
       setOver((prev) => (prev === inside ? prev : inside));
+      // Còn trong vùng tay bài → báo vị trí để vẽ vạch chèn (xếp lại thứ tự)
+      reorderRef.current?.onHover(inside ? null : p.x);
     };
     const up = (e: PointerEvent) => {
       const s = state.current;
@@ -162,8 +186,11 @@ export function useCardDrag(
       const dropped = s.mode === 'drag' && s.iid !== null && isOver(e.clientX, e.clientY);
       // Đo vị trí lá bóng trước khi nó bị gỡ khỏi DOM — lá đánh ra sẽ bay tiếp từ đúng chỗ thả
       const ghostRect = dropped ? (ghostRef.current?.querySelector('.card')?.getBoundingClientRect() ?? null) : null;
+      // Thả lại trong tay bài = đặt lá vào chỗ đó (xếp lại thứ tự)
+      const reorderAt = s.mode === 'drag' && s.iid !== null && !dropped ? toStagePoint(e.clientX, e.clientY).x : null;
       end(s);
       if (dropped) onDropRef.current(s.iid!, ghostRect);
+      else if (reorderAt !== null) reorderRef.current?.onDrop(s.iid!, reorderAt);
     };
     const cancel = (e: PointerEvent) => {
       const s = state.current;
@@ -213,7 +240,17 @@ export function useCardDrag(
       lastT: performance.now(),
       vel: 0,
       el: e.currentTarget,
+      pressTimer: null,
     };
+    // Ấn giữ lá đứng yên → nhấc lá lên (rung nhẹ), kéo đi đâu cũng được: ngang để xếp lại, lên bàn để đánh
+    const s = state.current;
+    if (iid !== null && reorderRef.current)
+      s.pressTimer = setTimeout(() => {
+        if (state.current !== s || s.mode !== 'pending') return;
+        s.mode = 'drag';
+        setDragIid(iid);
+        haptic(12);
+      }, LONG_PRESS_MS);
     lastPos.current = { x: e.clientX, y: e.clientY };
   };
 

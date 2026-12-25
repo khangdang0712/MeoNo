@@ -53,16 +53,18 @@ npm run dev:server
 | Ô cài đặt: nhóm, dòng, nút chọn, công tắc | `client/src/screens/Settings.tsx` (`SettingGroup`, `SettingRow`, `Pills`, `Toggle`) |
 | Giờ theo server, dùng chung một bộ đếm giờ cho mọi đồng hồ | `useNow`, `secondsLeft` trong `client/src/game/useNow.ts` (**không tự `setInterval`**) |
 | Đếm ngược: thanh / số giây | `client/src/game/Countdown.tsx`, `Seconds` trong `TableParts.tsx` |
-| Avatar ghế + huy hiệu (bom, Che Mắt, ôm bom…) | `SeatAvatar`, `seatState` trong `TableParts.tsx` |
+| Avatar ghế + huy hiệu (bom, Che Mắt, ôm bom…), hiệu ứng Vả (`SlapFx`, `slapKey`) | `SeatAvatar`, `seatState`, `SlapFx` trong `TableParts.tsx`; tiếng tát `sfx.slap` |
 | Toạ độ khi bàn chơi xoay 90° trên điện thoại | `client/src/game/stage.ts` (`toStageRect`, `toStagePoint`, `isRotated`) |
 | Đo phần tử, lá bay, giảm chuyển động | `client/src/game/Flights.tsx` (`rectOf`, `FlightLayer`, `prefersReducedMotion`) |
-| Kéo lá trong tay / kéo lá từ cọc | `client/src/game/useCardDrag.ts`, `usePileDrag.ts` |
+| Kéo lá trong tay (lướt / kéo lên đánh / ấn giữ để xếp lại thứ tự) / kéo lá từ cọc | `client/src/game/useCardDrag.ts` (`ReorderHandlers`), `usePileDrag.ts` |
 | Ngưỡng kéo, mép trên tay bài, chặn cuộn iOS, cuộn tay bài tới một lá | `client/src/game/pointer.ts` (`DRAG_THRESHOLD`, `handCardsTop`, `blockTouchScrollWhile`, `scrollHandTo`) |
 | Gộp + sắp xếp tay bài | `groupHand` trong `client/src/game/hand.ts` |
 | Nhãn dài (máy tính) / ngắn (điện thoại) | `Lbl` trong `client/src/game/Lbl.tsx` |
 | Giữ màn hình sáng, báo trên tab | `useWakeLock`, `useTitleAlert` trong `client/src/game/useAttention.ts` |
 | Tên người chơi, mô tả sự kiện | `client/src/game/describe.ts` |
 | Âm thanh, rung | `client/src/game/sound.ts` (`sfx`, `haptic`, `noiseSource` có bộ đệm) |
+| Nhận biết thiết bị: Zalo/Messenger, iPhone, Android, đã cài app | `client/src/utils/device.ts` |
+| PWA: đăng ký service worker, nút cài app | `client/src/pwa.ts` (`setupPwa`, `usePwaInstall`), `screens/InstallApp.tsx` |
 
 Util mới, không thuộc nhóm nào ở trên, đặt ở `client/src/utils/` (tạo thư mục khi cần). Hằng số dùng chung cho client đặt ở `client/src/constants.ts` (tạo khi cần).
 
@@ -91,6 +93,16 @@ Util mới, không thuộc nhóm nào ở trên, đặt ở `client/src/utils/` 
 - Kiểm tra mọi thay đổi giao diện ở 3 cỡ: điện thoại dọc `375×812` (tự xoay), điện thoại ngang `844×390` (hoặc `812×375`), máy tính.
 - **Không dùng `scrollIntoView`** trong bàn chơi: nó cuộn cả các khung bên ngoài và đẩy lệch cả bàn (lá trong tay cố ý chìm dưới mép màn hình). Cuộn tay bài bằng `scrollHandTo`. Bàn chơi dùng `overflow: clip` để code không cuộn được.
 - Thảm giữa bàn giữ cố định, không để thông báo làm thảm co giãn. Ưu tiên báo bằng hình (vầng sáng, huy hiệu trên avatar, con dấu trên lá) hơn là bảng chữ.
+
+## PWA (cài như app)
+
+- File tĩnh nằm ở `client/public/`: `manifest.webmanifest`, `sw.js`, các biểu tượng. Biểu tượng sinh bằng script PIL; muốn đổi hình thì vẽ lại cả 4 file với đúng kích thước.
+- `sw.js`:
+  - Trang HTML lấy từ mạng trước, mất mạng thì dùng bản đã lưu.
+  - File `/assets/*` (tên có mã băm) lưu một lần rồi dùng lại mãi.
+  - Không đụng tới `/ws`.
+- Chỉ đăng ký service worker ở **bản build** (`import.meta.env.PROD`), bản dev không đăng ký.
+- Đổi cách lưu bộ đệm (vd thêm loại file mới) thì **tăng `CACHE`** trong `sw.js` (`meo-no-v1` → `v2`) để máy người chơi xoá bộ đệm cũ.
 
 ## Hiệu năng
 

@@ -65,6 +65,8 @@ type FlashKind = 'myturn' | 'blind' | 'defuse' | 'hold' | 'eliminated' | 'win' |
 type Flash = { key: number; kind: FlashKind; text: string; sound?: () => void };
 /** Thời gian hiện mỗi thông báo lớn giữa bàn (ms); "Tới lượt bạn" ngắn hơn để không làm chậm nhịp chơi. */
 const FLASH_MS = 1100;
+/** Thời gian hiệu ứng Vả trên avatar (ms) — khớp animation .slap-* trong styles.css. */
+const SLAP_MS = 700;
 /** Lá mình vừa rút bay từ chỗ chờ (sát tay bài) vào đúng vị trí trên tay (ms) — gần nên nhanh. */
 const DRAW_LAND_MS = 420;
 /** Các sự kiện cho biết lệnh rút của một người đã có kết quả (rút trúng bom thì không có CARD_DRAWN). */
@@ -145,6 +147,9 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
   const [toast, setToast] = useState<string | null>(null);
   const [flashes, setFlashes] = useState<Flash[]>([]);
   const [hits, setHits] = useState<Set<string>>(new Set());
+  /** Người vừa bị Vả → số thứ tự cú tát (đổi số để hiệu ứng chạy lại khi bị tát liên tiếp). */
+  const [slaps, setSlaps] = useState<Record<string, number>>({});
+  const slapSeq = useRef(0);
   const [busy, setBusy] = useState(false);
   const [freshIids, setFreshIids] = useState<Set<string>>(new Set());
   const [flights, setFlights] = useState<Flight[]>([]);
@@ -159,6 +164,11 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
   const drawDropRef = useRef<Rect | null>(null);
   /** Lá úp đang "đón trước" trên tay bài trong lúc chờ server trả lời lệnh rút. */
   const [pendingDraw, setPendingDraw] = useState<{ key: number; from: Rect; to: Rect } | null>(null);
+  /** Thứ tự lá người chơi tự kéo thả (orderKey của từng nhóm); null = tự sắp xếp. Chỉ trên máy mình, ván mới thì bỏ. */
+  const [handOrder, setHandOrder] = useState<string[] | null>(null);
+  /** Đang kéo lá trong tay bài: chèn vào trước nhóm có orderKey này ('' = cuối tay bài); null = không vẽ vạch chèn. */
+  const [insertBefore, setInsertBefore] = useState<string | null>(null);
+  useEffect(() => setHandOrder(null), [v.gameId]);
   // Dự phòng: không còn ở lượt rút của mình (bom đang đập, đã qua lượt…) thì lá chờ không còn ý nghĩa
   const inMyDrawWindow = v.status === 'PLAYING' && v.currentPlayerId === v.you && v.phase === 'ACTION_WINDOW';
   useEffect(() => {
@@ -403,6 +413,8 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
   useEffect(() => {
     const add: Flash[] = [];
     const hit = new Set<string>();
+    /** Người bị Vả trong lô sự kiện này. */
+    const slapped = new Set<string>();
     const push = (kind: FlashKind, text: string, sound?: () => void) => add.push({ key: ++flashKey.current, kind, text, sound });
     for (const e of snap.lastBatch.events) {
       const d = e.data as Record<string, any>;
@@ -413,7 +425,13 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
         case 'ACTION_RESOLVED': {
           if (d.canceled) break;
           const h = d.cardId ? viewDef(v, d.cardId).effectHandler : '';
-          if (h === 'attack') push('attack', `${cardName(v, d.cardId)}!`);
+          if (h === 'attack') {
+            push('attack', `${cardName(v, d.cardId)}!`);
+            // Vả Chỉ Định: người được chọn; Vả thường: người nhận lượt kế tiếp (TURN_STARTED cùng lô)
+            const next = snap.lastBatch.events.find((x) => x.type === 'TURN_STARTED')?.data as { playerId?: string } | undefined;
+            const victim = (d.targetId as string | undefined) ?? next?.playerId ?? v.currentPlayerId;
+            if (victim) slapped.add(victim);
+          }
           if (h === 'reverse') push('reverse', 'Đổi chiều!');
           break;
         }
@@ -448,6 +466,7 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
           break;
         case 'TURNS_ADDED':
           push('attack', `Tự Vả! Còn ${d.turnsRemaining} lượt`);
+          slapped.add(d.playerId);
           break;
         case 'TAKER_SET':
           push('take', `🫳 ${playerName(v, d.actorId)} sẽ hớt lá kế tiếp của ${playerName(v, d.targetId, true)}`, sfx.grab);
@@ -513,6 +532,25 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
       }
     }
     if (add.length) setFlashes((f) => [...f, ...add]);
+    if (slapped.size) {
+      sfx.slap();
+      if (v.you && slapped.has(v.you)) haptic([20, 40, 70]);
+      setSlaps((prev) => {
+        const next = { ...prev };
+        for (const pid of slapped) next[pid] = ++slapSeq.current;
+        return next;
+      });
+      const ids = [...slapped];
+      setTimeout(
+        () =>
+          setSlaps((prev) => {
+            const next = { ...prev };
+            for (const pid of ids) delete next[pid];
+            return next;
+          }),
+        SLAP_MS,
+      );
+    }
     if (hit.size) {
       setHits(hit);
       const t = setTimeout(() => setHits(new Set()), 1300);
@@ -712,7 +750,8 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
     (canNope(v) && d.effectHandler === 'nope') ||
     (d.category === 'defuse' && defuseNow),
   myMarked,
-  myTurn && v.phase === 'ACTION_WINDOW');
+  myTurn && v.phase === 'ACTION_WINDOW',
+  handOrder);
   /** Đánh mò một lá bị che: lượt mình → đánh thử; cửa sổ phản hồi → Chặn thử. Server quyết định. */
   const tryHidden = (iid: string) => {
     rememberFrom(iid);
@@ -851,7 +890,35 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
     });
   };
   const pileDrag = usePileDrag(handRef, (from) => drawCard(from));
-  const drag = useCardDrag(dropTarget, dropCard, handRef, () => !favorPawOn.current);
+  /** Nhóm lá chứa lá iid → orderKey (để xếp lại cả chồng ×N cùng lúc). */
+  const orderKeyOf = (iid: string) => handGroups.find((g) => g.cards.some((c) => c.iid === iid))?.orderKey ?? null;
+  /** Vị trí chèn ứng với toạ độ x (sân khấu): trước lá đầu tiên có tâm nằm bên phải x; '' = cuối tay bài. */
+  const insertionAt = (x: number, dragged: string | null): string => {
+    const slots = handRef.current?.querySelectorAll<HTMLElement>('.hand-slot') ?? [];
+    for (const slot of slots) {
+      const key = slot.dataset.orderKey ?? '';
+      if (key === dragged) continue;
+      const r = rectOf(slot.querySelector('.card'));
+      if (r && r.x + r.w / 2 > x) return key;
+    }
+    return '';
+  };
+  const reorder = {
+    onHover: (x: number | null) => {
+      const next = x === null ? null : insertionAt(x, drag.dragIid ? orderKeyOf(drag.dragIid) : null);
+      setInsertBefore((prev) => (prev === next ? prev : next));
+    },
+    onDrop: (iid: string, x: number) => {
+      const dragged = orderKeyOf(iid);
+      if (!dragged) return;
+      const keys = [...new Set(handGroups.map((g) => g.orderKey))].filter((k) => k !== dragged);
+      const before = insertionAt(x, dragged);
+      const at = before === '' ? keys.length : keys.indexOf(before);
+      keys.splice(at < 0 ? keys.length : at, 0, dragged);
+      setHandOrder(keys);
+    },
+  };
+  const drag = useCardDrag(dropTarget, dropCard, handRef, () => !favorPawOn.current, reorder);
   /** Nhãn nút Bỏ qua (nút nhỏ phía trên nút Chặn và nút góc khi không có lá Chặn dùng chung). */
   const passLabel = (passed: boolean) => <Lbl long={passed ? 'Đã bỏ qua' : 'Bỏ qua'} short={passed ? 'Đã qua' : 'Bỏ qua'} />;
   const dragCard = drag.dragIid ? v.hand.find((c) => c.iid === drag.dragIid) : undefined;
@@ -890,6 +957,7 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
             style={seatPos[i]}
             hit={hits.has(pl.id)}
             isNext={pl.id === nextId}
+            slapKey={slaps[pl.id]}
             offset={offset}
             onPick={pickTargets.some((t) => t.id === pl.id) ? () => onPickTarget(pl.id) : undefined}
           />
@@ -1001,7 +1069,7 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
             )}
           </div>
         )}
-        {me && <MySeat p={me} v={v} offset={offset} hit={hits.has(me.id)} isNext={me.id === nextId} onSelfDestruct={canSelfDestruct ? selfDestruct : undefined} />}
+        {me && <MySeat p={me} v={v} offset={offset} hit={hits.has(me.id)} isNext={me.id === nextId} slapKey={slaps[me.id]} onSelfDestruct={canSelfDestruct ? selfDestruct : undefined} />}
         {iAmGarbage && (
           <div className="turn-pill is-garbage" role="status">
             <b>🗑️ Dọn Rác: chọn 1 lá bỏ vào cọc</b>
@@ -1020,6 +1088,11 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
           </div>
         )}
         <div className="hand-wrap">
+          {handOrder && (
+            <button type="button" className="hand-autosort" onClick={() => setHandOrder(null)} title="Quay lại tự sắp xếp tay bài">
+              ↺ Tự xếp
+            </button>
+          )}
           {pileDrag.dragging && <span className={`hand-draw-hint ${pileDrag.over ? 'is-over' : ''}`}>{pileDrag.over ? 'Thả để rút ✓' : 'Kéo xuống tay để rút'}</span>}
           <span className="hand-count" aria-hidden="true">
             {v.hand.length}
@@ -1028,6 +1101,8 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
           <div
             className="hand"
             ref={handRef}
+            // Ấn giữ là để nhấc lá xếp lại — không bật menu ấn giữ của trình duyệt (Android)
+            onContextMenu={(e) => e.preventDefault()}
             onPointerDown={(e) => drag.start(null, e)}
             role="list"
             aria-label={`Bài trên tay (${v.hand.length} lá)`}
@@ -1047,7 +1122,8 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
                   key={g.key}
                   data-iid={c.iid}
                   data-iids={iids.join(' ')}
-                  className={`hand-slot ${n === 0 ? 'is-arriving' : ''} ${n > 1 ? 'is-stack' : ''}`}
+                  data-order-key={g.orderKey}
+                  className={`hand-slot ${n === 0 ? 'is-arriving' : ''} ${n > 1 ? 'is-stack' : ''} ${insertBefore === g.orderKey ? 'insert-before' : ''} ${insertBefore === '' && gi === handGroups.length - 1 ? 'insert-after' : ''}`}
                   aria-label={n > 1 ? `${d.displayName} ×${n}` : undefined}
                 >
                   {n > 1 && <span className="stack-back b1" style={{ ['--card-color' as string]: d.color ?? '#888' }} aria-hidden="true" />}

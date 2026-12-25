@@ -102,6 +102,28 @@ function noise(dur: number, gain = 0.3, lowpass = 800) {
   src.start();
 }
 
+/** Lúc tay mèo chạm má trong hiệu ứng Vả (giây, khớp với keyframes .slap-* trong styles.css: 26% của 700ms). */
+export const SLAP_IMPACT_S = 0.18;
+
+/** Tiếng "bốp" của cú tát: nhiễu rất ngắn qua dải ~1,8kHz (giòn) + tiếng "thịch" trầm, phát lúc `delay` giây. */
+function slapHit(delay = 0) {
+  const a = ac();
+  if (!a) return;
+  const t = a.currentTime + delay;
+  const src = noiseSource(a, 0.09, 3);
+  const f = a.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = 1800;
+  f.Q.value = 0.8;
+  const g = a.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.45, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+  src.connect(f).connect(g).connect(a.destination);
+  src.start(t);
+  tone(150, 0.12, 'sine', 0.14, delay, 60);
+}
+
 /** Tiếng "vút" mềm của lá bài lướt qua: nhiễu qua bộ lọc dải quét từ trầm lên cao, to dần rồi tắt. */
 function swoosh(dur = 0.22, gain = 0.07, delay = 0) {
   const a = ac();
@@ -164,6 +186,8 @@ export const sfx = {
   draw: () => tone(520, 0.09, 'triangle', 0.12, 0, 780),
   /** Đánh bài: "vút" nhẹ rồi một tiếng "tinh" trong khi lá đáp xuống bàn. */
   play: () => { swoosh(); tone(1046, 0.18, 'sine', 0.06, 0.16); tone(1568, 0.12, 'sine', 0.025, 0.16); },
+  /** Lá Vả: tay mèo vung "vút" tới rồi "bốp" đúng lúc chạm má (khớp hiệu ứng SlapFx). */
+  slap: () => { swoosh(0.16, 0.06); slapHit(SLAP_IMPACT_S); },
   /** Cướp Bài: tay mèo "vút" ra, "chộp" một cái rồi kéo về. */
   grab: () => { swoosh(0.3, 0.06); tone(300, 0.08, 'triangle', 0.08, 0.48, 180); swoosh(0.35, 0.05, 0.74); },
   myTurn: () => { tone(660, 0.12, 'sine', 0.12); tone(990, 0.16, 'sine', 0.1, 0.1); },

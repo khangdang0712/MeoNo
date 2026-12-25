@@ -2,6 +2,7 @@ import { viewDef, type CardInstance, type PlayerView, type PublicPlayer } from '
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { Avatar, CardBackArt } from './art';
 import { Card, makeSparks, Sparks } from './Card';
+import { CatPaw } from './Flights';
 import { sfx } from './sound';
 import { secondsLeft, TICK_FAST, useNow } from './useNow';
 
@@ -183,10 +184,27 @@ function seatState(v: PlayerView, p: PublicPlayer) {
 }
 
 /** Avatar + các huy hiệu (bom đang đập, số lượt, việc đang làm, Che Mắt, ôm bom, bị hớt, thắng) — dùng chung cho mọi ghế. */
-function SeatAvatar({ p, v, offset, doing }: { p: PublicPlayer; v: PlayerView; offset: number; doing?: ReturnType<typeof doingOf> }) {
+/**
+ * Hiệu ứng Vả trên avatar: tay mèo vung từ bên cạnh tát vào, lúc chạm (26%) avatar giật lệch, má ửng đỏ, chữ "BỐP!" bật ra.
+ * Chỉ dùng transform / opacity (xem CSS .slap-*). `key` đổi mỗi cú tát để chạy lại từ đầu.
+ */
+function SlapFx() {
+  return (
+    <span className="slap-fx" aria-hidden="true">
+      <span className="slap-cheek" />
+      <span className="slap-paw">
+        <CatPaw />
+      </span>
+      <span className="slap-burst">BỐP!</span>
+    </span>
+  );
+}
+
+function SeatAvatar({ p, v, offset, doing, slapKey }: { p: PublicPlayer; v: PlayerView; offset: number; doing?: ReturnType<typeof doingOf>; slapKey?: number }) {
   const { isCurrent, ticking, dead } = seatState(v, p);
   return (
-    <div className="seat-avatar">
+    <div className={`seat-avatar ${slapKey ? 'is-slapped' : ''}`} key={slapKey ? `slap-${slapKey}` : 'avatar'}>
+      {slapKey && <SlapFx />}
       <Avatar id={p.id} eliminated={dead} />
       {ticking && <BombTicker deadline={v.bomb!.deadline} total={bombTotal(v)} offset={offset} sound />}
       {isCurrent && v.turnsRemaining > 1 && (
@@ -225,6 +243,7 @@ export function OpponentSeat({
   onPick,
   autopilot,
   isNext,
+  slapKey,
 }: {
   p: PublicPlayer;
   v: PlayerView;
@@ -238,6 +257,8 @@ export function OpponentSeat({
   autopilot?: boolean;
   /** Người đánh kế tiếp → vầng sáng xanh lá. */
   isNext?: boolean;
+  /** Vừa bị Vả (mỗi cú tát một số mới) → hiệu ứng tay mèo tát. */
+  slapKey?: number;
 }) {
   const { ticking, isCurrent, dead } = seatState(v, p);
   const doing = doingOf(v, p.id);
@@ -266,7 +287,7 @@ export function OpponentSeat({
     >
       <div className={`seat ${isCurrent ? 'is-current' : ''} ${isNext && !isCurrent ? 'is-next' : ''} ${dead ? 'is-dead' : ''} ${p.status === 'WINNER' ? 'is-winner' : ''} ${online === false && !dead ? 'is-offline' : ''} ${hit ? 'is-hit' : ''} ${ticking ? 'has-bomb' : ''}`}>
         <div className="seat-name">{p.name}</div>
-        <SeatAvatar p={p} v={v} offset={offset} doing={doing} />
+        <SeatAvatar p={p} v={v} offset={offset} doing={doing} slapKey={slapKey} />
         {!dead && <Fan count={p.handCount} blind={v.blinded.includes(p.id)} />}
         {!dead && p.marked.length > 0 && <MarkedCards v={v} cards={p.marked} />}
         {isCurrent && v.phase === 'ACTION_WINDOW' && <Stopwatch deadline={v.turnDeadline} offset={offset} />}
@@ -295,6 +316,7 @@ export function MySeat({
   hit,
   onSelfDestruct,
   isNext,
+  slapKey,
 }: {
   p: PublicPlayer;
   v: PlayerView;
@@ -304,6 +326,8 @@ export function MySeat({
   onSelfDestruct?: () => void;
   /** Mình đánh kế tiếp → vầng sáng xanh lá. */
   isNext?: boolean;
+  /** Vừa bị Vả → hiệu ứng tay mèo tát. */
+  slapKey?: number;
 }) {
   const { ticking, isCurrent, dead } = seatState(v, p);
   return (
@@ -320,7 +344,7 @@ export function MySeat({
         {onSelfDestruct && <span className="self-destruct-hint">💥 Chạm để nổ luôn</span>}
         {/* Vầng mây tròn phồng xẹp + sao lấp lánh: chỉ hiện khi tới lượt mình */}
         {isCurrent && <TurnHalo />}
-        <SeatAvatar p={p} v={v} offset={offset} />
+        <SeatAvatar p={p} v={v} offset={offset} slapKey={slapKey} />
       </div>
       {isCurrent && v.phase === 'ACTION_WINDOW' && <Stopwatch deadline={v.turnDeadline} offset={offset} />}
     </div>

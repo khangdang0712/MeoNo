@@ -192,6 +192,14 @@ Lệnh in ra một link dạng `https://<tên-ngẫu-nhiên>.trycloudflare.com`;
 - Lỗi 1033 lúc đang chơi: mạng của máy chạy server bị rớt. Tunnel thường tự nối lại sau vài giây, người chơi chỉ cần tải lại trang.
 - Muốn link cố định thì cần tên miền gắn với tài khoản Cloudflare để tạo *named tunnel* (`cloudflared tunnel create …`).
 
+### 4.1. Cài như app (PWA)
+
+- Phải mở game qua **HTTPS** (link `https://….trycloudflare.com` hoặc tên miền riêng). Link IP LAN `http://…` không cài được.
+- **Android / máy tính (Chrome, Edge)**: bấm nút **📲 Cài app lên máy** ở cuối trang chủ.
+- **iPhone (Safari)**: bấm nút đó để xem hướng dẫn, hoặc làm luôn **Chia sẻ → Thêm vào MH chính → Thêm**.
+- Trong Zalo / Messenger không cài được, phải mở link bằng Safari / Chrome trước.
+- App đã cài gắn với đúng địa chỉ lúc cài. Link trycloudflare đổi thì phải cài lại; muốn cài một lần dùng mãi thì cần link cố định.
+
 ---
 
 ## 5. Hiện trạng dự án (tới 2026-12-25)
@@ -207,8 +215,12 @@ Lệnh in ra một link dạng `https://<tên-ngẫu-nhiên>.trycloudflare.com`;
   - Bàn chơi tự xoay ngang trong Zalo/Messenger (`html.rotated`), bố cục điện thoại gom về một bộ CSS `html.compact`.
   - Tay bài gộp lá trùng ×N, tự sắp xếp, lướt ngang có quán tính.
   - Kéo lá lên bàn để đánh, kéo lá từ cọc xuống tay để rút, có hoạt ảnh đón trước nên mạng chậm vẫn mượt.
+  - Ấn giữ một lá rồi kéo ngang để tự xếp thứ tự tay bài; nút "↺ Tự xếp" để quay về tự sắp xếp.
+  - PWA: cài lên màn hình chính như app, chơi với máy khi không có mạng; né tai thỏ iPhone (vùng an toàn).
   - Ghế xếp vòng cung quanh thảm; vầng vàng cho người đang tới lượt, vầng xanh lá cho người kế tiếp.
   - Thông báo "Tới lượt bạn!", rung (Android), giữ màn hình sáng, báo trên tab.
+  - Hiệu ứng Vả: tay mèo tát vào avatar người bị Vả ("BỐP!", má đỏ, avatar giật) kèm tiếng tát. Áp dụng cho Vả 1/2 Cái, Vả Chỉ Định, Tự Vả.
+  - Báo hiệu bằng hình thay cho bảng chữ: đồng hồ chờ Chặn dưới ô Bài đã đánh, dấu "Bị chặn / Hiệu lực", huy hiệu việc đang làm trên avatar.
 - Hiệu năng:
   - Hiệu ứng liên tục chỉ đổi `transform`/`opacity`.
   - Hình SVG được `memo`.
@@ -220,7 +232,10 @@ Lệnh in ra một link dạng `https://<tên-ngẫu-nhiên>.trycloudflare.com`;
 Đã kiểm tra bằng trình duyệt mô phỏng, cần thử trên điện thoại thật:
 
 - Rung, giữ màn hình sáng, báo trên tab.
-- Kéo lá từ cọc và lướt tay bài trên iPhone/Zalo.
+- Kéo lá từ cọc, lướt tay bài, ấn giữ để xếp lá trên iPhone/Zalo.
+- PWA: cài app, mở lại khi không có mạng và chơi với máy. Trình duyệt kiểm thử chặn service worker nên chưa thử được.
+- Né tai thỏ (vùng an toàn) trên iPhone thật. Đã kiểm bằng giả lập kích thước tai thỏ.
+- Độ to của tiếng tát (lá Vả).
 
 ### Ý tưởng đã đề xuất nhưng chưa làm
 
@@ -231,7 +246,7 @@ Lệnh in ra một link dạng `https://<tên-ngẫu-nhiên>.trycloudflare.com`;
 
 ### Ghi chú
 
-- Trên server máy cũ còn một phòng thử nghiệm tên "Kiểm thử". Không ảnh hưởng gì; nếu không chép `data/` sang thì máy mới không có phòng này.
+- Code trên GitHub: <https://github.com/khangdang0712/MeoNo> (nhánh `main`).
 - Thư mục làm việc gốc trên máy cũ là `/home/dev01/claude-session-backup/meo-no`.
 
 ---
@@ -246,3 +261,5 @@ Lệnh in ra một link dạng `https://<tên-ngẫu-nhiên>.trycloudflare.com`;
 | Sửa luật / bot mà không thấy thay đổi | Khởi động lại server (`Ctrl+C` rồi `npm start`) |
 | Bạn bè báo lỗi 1033 | Tunnel rớt hoặc link đã đổi. Xem terminal `cloudflared`, gửi lại link mới nếu đã chạy lại |
 | Trong Zalo bàn chơi không xoay ngang | Bình thường: bàn tự xoay bằng CSS khi cầm dọc. Cầm ngang máy để chơi |
+| App đã cài không thấy bản mới | Đóng hẳn app rồi mở lại (lần mở có mạng sẽ lấy bản mới) |
+| Không thấy nút "Cài app" | Đang mở qua `http://` hoặc trong Zalo/Messenger. Mở link HTTPS bằng Safari / Chrome |

@@ -2,6 +2,7 @@ import { DEFAULT_DECK, DEFAULT_DEFINITIONS, DEFAULT_RULES } from '@meo-no/engine
 import { useState } from 'react';
 import { Card } from '../game/Card';
 import { RulesModal } from '../game/Modals';
+import { InstallApp } from './InstallApp';
 
 export type HomeAction = 'local' | 'create' | 'join' | 'quick' | 'gallery';
 
@@ -46,6 +47,7 @@ export function Home({ name, onName, onAction, onlineAvailable, notice }: { name
               🃏 Xem bộ bài
             </button>
           </div>
+          <InstallApp />
         </div>
         {!onlineAvailable && <p className="muted small">Không kết nối được máy chủ — bạn vẫn có thể chơi với máy.</p>}
       </div>

@@ -1,0 +1,20 @@
+{
+  "name": "Mèo Nổ",
+  "short_name": "Mèo Nổ",
+  "description": "Game thẻ bài Mèo Nổ — rút bài, né bom, chơi khăm bạn bè. Chơi với máy hoặc online 2–5 người.",
+  "lang": "vi",
+  "id": "/",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#2a1f3a",
+  "theme_color": "#1b1530",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

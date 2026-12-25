@@ -1,16 +1,5 @@
 import { useState } from 'react';
-
-/** Trình duyệt nhúng trong ứng dụng chat (vuốt mép trái dễ làm đóng trang, mất ván). */
-function detectInApp(): string | null {
-  const ua = navigator.userAgent;
-  if (/Zalo/i.test(ua)) return 'Zalo';
-  if (/Messenger|FB_IAB|FBAN|FBAV/i.test(ua)) return 'Messenger / Facebook';
-  if (/Instagram/i.test(ua)) return 'Instagram';
-  if (/\bLine\//i.test(ua)) return 'LINE';
-  return null;
-}
-
-const isAndroid = () => /Android/i.test(navigator.userAgent);
+import { detectInApp, isAndroid } from '../utils/device';
 
 /** Link mở trang hiện tại bằng Chrome trên Android (intent://). */
 function chromeIntentUrl(): string {
