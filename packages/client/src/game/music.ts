@@ -1,59 +1,140 @@
 import { isMuted, onMuteChange, sharedAudio } from './sound';
 
 /**
- * Nhạc nền lo-fi "chill" tự tổng hợp bằng WebAudio (không dùng file nhạc ngoài).
- * Vòng hợp âm jazz 4 ô nhịp, pad ấm, piano điện rải nốt ngẫu hứng, bass trầm, trống rất nhẹ có swing.
- * Không dùng lớp nhiễu "đĩa than" (nghe thành tiếng rè khi mở to); bộ gõ bằng nhiễu được giữ thật nhỏ và mềm.
+ * Nhạc nền tự tổng hợp bằng WebAudio (không dùng file nhạc ngoài), có 2 bài để người chơi đổi qua lại:
+ * - "Bossa quán cà phê": guitar gảy kiểu bossa nova, bass đi nhẹ, tiếng lắc rất khẽ.
+ * - "8-bit dễ thương": nhạc máy chơi game đời cũ đã làm mềm, giai điệu tung tăng.
+ * Cả hai chạy ở cùng tốc độ (người chơi chọn ~95 nhịp/phút ở trang nghe thử). Không dùng lớp nhiễu "đĩa than"
+ * (nghe thành tiếng rè khi mở to); bộ gõ bằng nhiễu được giữ thật nhỏ.
  */
 
-const BPM = 74;
-const BEAT = 60 / BPM;
-const EIGHTH = BEAT / 2;
-/** Độ "swing" của nốt móc đơn thứ hai trong mỗi phách. */
-const SWING = 0.16 * EIGHTH;
+const BPM = 95;
+/** Một bước = một nốt móc đơn (8 bước mỗi ô nhịp). */
+const STEP = 60 / BPM / 2;
+const STEPS_PER_BAR = 8;
 const LOOKAHEAD = 1.2; // giây — đủ dài để không vấp khi tab chạy nền (setInterval bị chậm lại)
-const VOLUME = 0.8;
-
-/** Vòng hợp âm (số MIDI). Fmaj9 → Em7 → Dm9 → Cmaj7(add9) — vòng xuống quen thuộc của lo-fi. */
-const CHORDS: { root: number; tones: number[] }[] = [
-  { root: 41, tones: [53, 57, 60, 64, 67] },
-  { root: 40, tones: [52, 55, 59, 62, 66] },
-  { root: 38, tones: [50, 53, 57, 60, 64] },
-  { root: 36, tones: [48, 52, 55, 59, 62] },
-];
+const VOLUME = 0.7;
+/** Lượng gửi sang vang mặc định của mỗi nốt. */
+const VERB_SEND = 0.3;
 
 const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
-let enabled = (() => {
+// ---------- Bài nhạc ----------
+
+export type MusicTrack = 'bossa' | 'chip';
+
+interface Chord {
+  root: number;
+  tones: number[];
+}
+
+interface Track {
+  name: string;
+  chords: Chord[];
+  /** Chơi bước thứ `i` (0–7) của ô nhịp `bar` lúc `t`. */
+  step(a: AudioContext, out: AudioNode, i: number, bar: number, chord: Chord, t: number): void;
+}
+
+export const TRACKS: Record<MusicTrack, Track> = {
+  bossa: {
+    name: 'Bossa quán cà phê',
+    // Cmaj9 → Am9 → Dm9 → G13: vòng ii-V quen thuộc của bossa
+    chords: [
+      { root: 48, tones: [64, 67, 71, 74] },
+      { root: 45, tones: [64, 67, 72, 76] },
+      { root: 50, tones: [65, 69, 72, 77] },
+      { root: 43, tones: [65, 67, 71, 74] },
+    ],
+    step(a, out, i, _bar, c, t) {
+      if (i === 0 || i === 4) bass(a, out, c.root - 12, t, STEP * 2.5, i === 0 ? 0.12 : 0.1);
+      if (i === 3) bass(a, out, c.root - 5, t, STEP * 1.5, 0.1);
+      // Gảy cả hợp âm (hơi rải từng dây) ở nhịp đặc trưng của bossa, xen nốt gốc vút lên
+      if (i === 0 || i === 3 || i === 5) c.tones.forEach((m, k) => pluck(a, out, m, t + k * 0.012, 0.5, 0.035));
+      if (i === 2 || i === 6) pluck(a, out, c.root + 12, t, 0.4, 0.04);
+      noiseHit(a, out, t, 'highpass', 6000, i % 2 ? 0.006 : 0.012, 0.05);
+    },
+  },
+  chip: {
+    name: '8-bit dễ thương',
+    chords: [
+      { root: 48, tones: [60, 64, 67] },
+      { root: 45, tones: [57, 60, 64] },
+      { root: 41, tones: [53, 57, 60] },
+      { root: 43, tones: [55, 59, 62] },
+    ],
+    step(a, out, i, bar, c, t) {
+      note(a, out, 'triangle', hz(c.root + (i % 2 ? 7 : 0)), t, STEP * 0.9, 0.08, 0.005, 0);
+      const m = CHIP_MELODY[bar % CHIP_MELODY.length][i];
+      if (m) chip(a, out, m, t, STEP * 0.9);
+      if (i === 0 || i === 4) kick(a, out, t, 0.08);
+    },
+  },
+};
+
+/** Giai điệu 4 ô nhịp của bài 8-bit (0 = nghỉ). */
+const CHIP_MELODY = [
+  [72, 0, 76, 79, 76, 0, 72, 74],
+  [76, 0, 72, 69, 72, 0, 76, 0],
+  [77, 0, 72, 69, 72, 74, 76, 0],
+  [74, 72, 71, 67, 71, 0, 74, 0],
+];
+
+// ---------- Trạng thái + điều khiển ----------
+
+const STORE_ON = 'meo-no:music';
+const STORE_TRACK = 'meo-no:music-track';
+const read = (key: string) => {
   try {
-    return localStorage.getItem('meo-no:music') !== '0';
+    return localStorage.getItem(key);
   } catch {
-    return true;
+    return null;
   }
-})();
+};
+const write = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* bỏ qua */
+  }
+};
+
+let enabled = read(STORE_ON) !== '0';
+let track: MusicTrack = read(STORE_TRACK) === 'chip' ? 'chip' : 'bossa';
 let master: GainNode | null = null;
+let verbIn: GainNode | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
 let nextTime = 0;
-let step = 0; // số nốt móc đơn đã lên lịch
-const listeners = new Set<(on: boolean) => void>();
+let step = 0; // số bước đã lên lịch
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((cb) => cb());
 
 export const isMusicOn = () => enabled;
+export const getMusicTrack = () => track;
 
-export function onMusicChange(cb: (on: boolean) => void): () => void {
+/** Nghe thay đổi bật/tắt nhạc hoặc đổi bài. */
+export function onMusicChange(cb: () => void): () => void {
   listeners.add(cb);
   return () => listeners.delete(cb);
 }
 
 export function setMusicOn(on: boolean) {
   enabled = on;
-  try {
-    localStorage.setItem('meo-no:music', on ? '1' : '0');
-  } catch {
-    /* bỏ qua */
-  }
+  write(STORE_ON, on ? '1' : '0');
   if (on) startMusic();
   else stopMusic();
-  listeners.forEach((cb) => cb(on));
+  notify();
+}
+
+/** Đổi bài: đang phát thì chuyển êm sang bài mới (nhỏ dần bài cũ, to dần bài mới). */
+export function setMusicTrack(next: MusicTrack) {
+  if (next === track) return;
+  track = next;
+  write(STORE_TRACK, next);
+  if (timer) {
+    stopMusic();
+    startMusic();
+  }
+  notify();
 }
 
 /** Trình duyệt chỉ cho phát âm thanh sau một cú chạm / click đầu tiên. */
@@ -76,6 +157,7 @@ function startMusic() {
   master.gain.setValueAtTime(0.0001, a.currentTime);
   master.gain.exponentialRampToValueAtTime(VOLUME, a.currentTime + 2.5); // vào nhẹ nhàng
   master.connect(outputChain(a, a.destination));
+  verbIn = reverb(a, master);
   nextTime = a.currentTime + 0.1;
   step = 0;
   timer = setInterval(schedule, 200);
@@ -92,13 +174,30 @@ function outputChain(a: BaseAudioContext, dest: AudioNode): AudioNode {
   low.frequency.value = 85;
   const warm = a.createBiquadFilter();
   warm.type = 'lowpass';
-  warm.frequency.value = 2600;
+  warm.frequency.value = 2800;
   const comp = a.createDynamicsCompressor();
   comp.threshold.value = -14;
   comp.knee.value = 10;
   comp.ratio.value = 4;
   low.connect(warm).connect(comp).connect(dest);
   return low;
+}
+
+/** Vang mềm 2 giây (xung đáp ứng là nhiễu tắt dần, lọc bớt cao cho ấm); trả về nút để gửi tín hiệu vào. */
+function reverb(a: AudioContext, out: AudioNode): GainNode {
+  const ir = a.createBuffer(2, a.sampleRate * 2, a.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = ir.getChannelData(c);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
+  }
+  const conv = a.createConvolver();
+  conv.buffer = ir;
+  const lp = a.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 2000;
+  const input = a.createGain();
+  input.connect(conv).connect(lp).connect(out);
+  return input;
 }
 
 function stopMusic() {
@@ -114,6 +213,7 @@ function stopMusic() {
     setTimeout(() => m.disconnect(), 1000);
   }
   master = null;
+  verbIn = null;
 }
 
 function schedule() {
@@ -121,106 +221,89 @@ function schedule() {
   if (!a || !master) return;
   // Tab bị treo lâu: bỏ các nốt đã lỡ, nhạc tiếp tục từ hiện tại
   if (nextTime < a.currentTime - 0.5) nextTime = a.currentTime + 0.05;
+  const t = TRACKS[track];
   while (nextTime < a.currentTime + LOOKAHEAD) {
-    playStep(a, master, step, nextTime + (step % 2 === 1 ? SWING : 0));
-    nextTime += EIGHTH;
+    const bar = Math.floor(step / STEPS_PER_BAR);
+    t.step(a, master, step % STEPS_PER_BAR, bar, t.chords[bar % t.chords.length], nextTime);
+    nextTime += STEP;
     step++;
   }
 }
 
-/** Một nốt móc đơn: 8 nốt mỗi ô nhịp, mỗi ô nhịp một hợp âm. */
-function playStep(a: AudioContext, out: AudioNode, n: number, t: number) {
-  const inBar = n % 8;
-  const bar = Math.floor(n / 8);
-  const chord = CHORDS[bar % CHORDS.length];
-  if (inBar === 0) {
-    pad(a, out, chord.tones.slice(0, 4), t, BEAT * 4);
-    bass(a, out, chord.root, t, BEAT * 1.6);
-  }
-  if (inBar === 3 && Math.random() < 0.6) bass(a, out, chord.root + 7, t, BEAT * 0.8);
-  if (inBar === 4) bass(a, out, chord.root, t, BEAT * 1.2);
-  // Trống: kick phách 1 và "và" của phách 3, snare/rim phách 2 & 4, hi-hat mỗi móc đơn
-  if (inBar === 0 || inBar === 5) kick(a, out, t);
-  if (inBar === 2 || inBar === 6) snare(a, out, t);
-  // Hi-hat thưa và rất nhỏ — tiếng nhiễu cao dễ nghe thành rè
-  if (inBar % 2 === 0 || Math.random() < 0.4) hat(a, out, t, inBar % 2 === 0 ? 0.012 : 0.007);
-  // Piano điện rải nốt ngẫu hứng (thưa dần ở cuối vòng cho có "hơi thở")
-  const density = bar % 4 === 3 ? 0.35 : 0.55;
-  if (Math.random() < density) {
-    const note = chord.tones[Math.floor(Math.random() * chord.tones.length)] + 12;
-    keys(a, out, note, t, EIGHTH * (Math.random() < 0.3 ? 3 : 1.6), 0.05 + Math.random() * 0.03);
-  }
-}
+// ---------- Nhạc cụ ----------
 
-function env(a: AudioContext, g: GainNode, t: number, peak: number, attack: number, dur: number) {
+function env(g: GainNode, t: number, peak: number, attack: number, dur: number) {
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(peak, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 }
 
-function pad(a: AudioContext, out: AudioNode, notes: number[], t: number, dur: number) {
-  const f = a.createBiquadFilter();
-  f.type = 'lowpass';
-  f.frequency.setValueAtTime(700, t);
-  f.frequency.linearRampToValueAtTime(1100, t + dur / 2);
-  f.frequency.linearRampToValueAtTime(700, t + dur);
-  const g = a.createGain();
-  env(a, g, t, 0.05, 0.8, dur + 0.6);
-  f.connect(g).connect(out);
-  for (const n of notes)
-    for (const detune of [-7, 7]) {
-      const o = a.createOscillator();
-      o.type = 'triangle';
-      o.frequency.value = hz(n);
-      o.detune.value = detune;
-      o.connect(f);
-      o.start(t);
-      o.stop(t + dur + 0.7);
-    }
+/** Gửi một phần tín hiệu sang vang (nếu đang có). */
+function sendVerb(a: AudioContext, g: AudioNode, amount: number) {
+  if (!verbIn || !amount) return;
+  const s = a.createGain();
+  s.gain.value = amount;
+  g.connect(s).connect(verbIn);
 }
 
-function keys(a: AudioContext, out: AudioNode, note: number, t: number, dur: number, peak: number) {
-  const g = a.createGain();
-  env(a, g, t, peak, 0.01, dur);
-  g.connect(out);
-  // Tiếng "Rhodes": sóng sin + một chút họa âm bậc 2 tắt nhanh
+function note(a: AudioContext, out: AudioNode, type: OscillatorType, freq: number, t: number, dur: number, peak: number, attack = 0.01, verb = VERB_SEND) {
   const o = a.createOscillator();
-  o.type = 'sine';
-  o.frequency.value = hz(note);
-  o.connect(g);
-  const o2 = a.createOscillator();
-  const g2 = a.createGain();
-  o2.type = 'sine';
-  o2.frequency.value = hz(note) * 2;
-  env(a, g2, t, 0.4, 0.005, 0.25);
-  o2.connect(g2).connect(g);
-  for (const x of [o, o2]) {
-    x.start(t);
-    x.stop(t + dur + 0.05);
-  }
-}
-
-function bass(a: AudioContext, out: AudioNode, note: number, t: number, dur: number) {
-  const o = a.createOscillator();
-  o.type = 'sine';
-  // Một quãng tám cao hơn nốt gốc: loa điện thoại phát được, không rung rè
-  o.frequency.value = hz(note + 12);
+  o.type = type;
+  o.frequency.value = freq;
   const g = a.createGain();
-  env(a, g, t, 0.13, 0.02, dur);
+  env(g, t, peak, attack, dur);
   o.connect(g).connect(out);
+  sendVerb(a, g, verb);
   o.start(t);
   o.stop(t + dur + 0.05);
 }
 
-function kick(a: AudioContext, out: AudioNode, t: number) {
+/** Dây gảy (guitar): sóng tam giác qua bộ lọc đóng dần — sáng lúc gảy rồi ấm lại. */
+function pluck(a: AudioContext, out: AudioNode, midi: number, t: number, dur: number, peak: number) {
+  const f = a.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.setValueAtTime(2400, t);
+  f.frequency.exponentialRampToValueAtTime(500, t + dur);
+  f.connect(out);
+  const o = a.createOscillator();
+  o.type = 'triangle';
+  o.frequency.value = hz(midi);
+  const g = a.createGain();
+  env(g, t, peak, 0.004, dur);
+  o.connect(g).connect(f);
+  sendVerb(a, g, 0.2);
+  o.start(t);
+  o.stop(t + dur + 0.05);
+}
+
+/** Bass: một quãng tám cao hơn nốt gốc — loa điện thoại phát được, không rung rè. */
+const bass = (a: AudioContext, out: AudioNode, midi: number, t: number, dur: number, peak: number) => note(a, out, 'sine', hz(midi + 12), t, dur, peak, 0.02, 0);
+
+/** Sóng vuông 8-bit, lọc bớt cao cho đỡ chói. */
+function chip(a: AudioContext, out: AudioNode, midi: number, t: number, dur: number) {
+  const f = a.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.value = 1800;
+  f.connect(out);
+  const o = a.createOscillator();
+  o.type = 'square';
+  o.frequency.value = hz(midi);
+  const g = a.createGain();
+  env(g, t, 0.035, 0.005, dur);
+  o.connect(g).connect(f);
+  o.start(t);
+  o.stop(t + dur + 0.05);
+}
+
+function kick(a: AudioContext, out: AudioNode, t: number, peak: number) {
   const o = a.createOscillator();
   o.frequency.setValueAtTime(140, t);
   o.frequency.exponentialRampToValueAtTime(70, t + 0.12);
   const g = a.createGain();
-  env(a, g, t, 0.14, 0.005, 0.2);
+  env(g, t, peak, 0.005, 0.2);
   o.connect(g).connect(out);
   o.start(t);
-  o.stop(t + 0.32);
+  o.stop(t + 0.3);
 }
 
 let noiseBuf: AudioBuffer | null = null;
@@ -232,30 +315,16 @@ function noise(a: AudioContext): AudioBuffer {
   return noiseBuf;
 }
 
-function burst(a: AudioContext, out: AudioNode, t: number, type: BiquadFilterType, freq: number, peak: number, dur: number) {
+/** Tiếng gõ bằng nhiễu (lắc / chổi), rất nhỏ. */
+function noiseHit(a: AudioContext, out: AudioNode, t: number, type: BiquadFilterType, freq: number, peak: number, dur: number) {
   const src = a.createBufferSource();
   src.buffer = noise(a);
   const f = a.createBiquadFilter();
   f.type = type;
   f.frequency.value = freq;
   const g = a.createGain();
-  env(a, g, t, peak, 0.003, dur);
+  env(g, t, peak, 0.003, dur);
   src.connect(f).connect(g).connect(out);
   src.start(t, Math.random() * 0.5);
   src.stop(t + dur + 0.02);
-}
-
-/** Snare kiểu "chổi quét" mềm: nhiễu dải trầm-trung, nhỏ và ngắn. */
-const snare = (a: AudioContext, out: AudioNode, t: number) => burst(a, out, t, 'bandpass', 1200, 0.03, 0.12);
-const hat = (a: AudioContext, out: AudioNode, t: number, peak: number) => burst(a, out, t, 'highpass', 8000, peak, 0.035);
-
-
-/** Dựng thử `seconds` giây nhạc vào bộ đệm (không phát ra loa) — để kiểm tra âm lượng / lỗi khi phát triển. */
-export async function renderMusicOffline(seconds = 8): Promise<AudioBuffer> {
-  const a = new OfflineAudioContext(1, Math.ceil(44100 * seconds), 44100);
-  const out = a.createGain();
-  out.gain.value = VOLUME;
-  out.connect(outputChain(a, a.destination));
-  for (let n = 0, t = 0.05; t < seconds; n++, t += EIGHTH) playStep(a as unknown as AudioContext, out, n, t + (n % 2 === 1 ? SWING : 0));
-  return a.startRendering();
 }

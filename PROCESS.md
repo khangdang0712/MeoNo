@@ -125,7 +125,7 @@ npm run build
 npm test
 ```
 
-`npm test` phải qua hết: hiện tại là **194 test engine + 27 test server**. Có test hỏng nghĩa là môi trường chưa đúng; thường do Node quá cũ.
+`npm test` phải qua hết: hiện tại là **194 test engine + 28 test server**. Có test hỏng nghĩa là môi trường chưa đúng; thường do Node quá cũ.
 
 ---
 
@@ -231,27 +231,41 @@ Wrangler sẽ tự build giao diện, đóng gói Durable Object và in ra đư�
 
 ---
 
-## 5. Hiện trạng dự án (tới 2026-12-25)
+## 5. Hiện trạng dự án (tới 2026-12-26)
+
+Bản mới nhất đã đẩy lên GitHub (`main`) và Cloudflare Workers: <https://meo-no.meonogames.workers.dev>.
 
 ### Đã có
 
 - Engine luật chơi đầy đủ:
   - Các lá cơ bản và mở rộng (Vả, Vả Chỉ Định, Qua Hết Lượt, Đổi Chiều, Che Mắt, Tráo Tay, Thấu Thị, Mèo Thần…).
-  - Combo lá mèo, mặc định tắt.
-  - Bot 3 mức Vừa / Khó / Hủy diệt; máy chơi thay khi mất kết nối.
-- Online: phòng có mã, lobby đổi luật và độ khó máy, tự về phòng chờ sau mỗi ván, lưu phòng qua lần khởi động lại.
+  - Engine vẫn hỗ trợ combo lá mèo, bom / Gỡ Boom thêm, máy mức Vừa / Hủy diệt, nhưng **giao diện không còn cho chỉnh** — mọi ván dùng luật gốc, máy luôn mức **Khó**.
+  - Máy chơi thay khi mất kết nối **và khi người chơi rời ván về phòng chờ**.
+- Luật người chơi chỉnh được chỉ còn: **lá Chặn** (bật/tắt + số giây) và **thời gian mỗi lượt**, chỉnh ở nút "Luật phòng" trong phòng chờ. Máy chủ bỏ qua mọi luật khác client gửi lên.
+- Online:
+  - Bấm **Tạo phòng** là vào thẳng phòng chờ (riêng tư, đủ 5 ghế, luật gốc).
+  - Trong phòng chờ, chủ phòng bấm **ổ khoá** trên thanh trên để đổi Riêng tư / Công khai; bấm **"Khoá" / "Mở khoá"** giữa ô ghế để đổi số người tối đa (tin `set_room`; không khoá được ghế có người, tối thiểu 2 ghế).
+  - **Rời ván** giữa chừng: về phòng chờ, máy chơi thay (tin `step_away`), không bị loại; bấm **"▶ Vào chơi tiếp"** để quay lại bàn. **Rời phòng** giữa ván thì vẫn bị tính bỏ cuộc.
+  - Tự về phòng chờ sau mỗi ván, lưu phòng qua lần khởi động lại.
+- Chơi với máy: dùng **chung giao diện phòng chờ** với online (có sẵn 1 máy, 🤖 Thêm máy / ✕ bớt máy, tốc độ máy trong "Luật phòng"); rời ván thì về lại phòng chờ đó, giữ nguyên số máy và luật.
 - Giao diện điện thoại:
-  - Bàn chơi tự xoay ngang trong Zalo/Messenger (`html.rotated`), bố cục điện thoại gom về một bộ CSS `html.compact`.
+  - Mọi màn đều nằm trong `Stage`, tự xoay ngang trong Zalo/Messenger (`html.rotated`), bố cục điện thoại gom về một bộ CSS `html.compact`.
   - Tay bài gộp lá trùng ×N, tự sắp xếp, lướt ngang có quán tính.
-  - Kéo lá lên bàn để đánh, kéo lá từ cọc xuống tay để rút, có hoạt ảnh đón trước nên mạng chậm vẫn mượt.
+  - Kéo lá lên bàn để đánh; kéo lá từ cọc xuống tay để rút — **tay bài tách ra một khe đúng chỗ thả** rồi lá nhét vào.
   - Ấn giữ một lá rồi kéo ngang để tự xếp thứ tự tay bài; nút "↺ Tự xếp" để quay về tự sắp xếp.
   - PWA: cài lên màn hình chính như app, chơi với máy khi không có mạng; né tai thỏ iPhone (vùng an toàn).
-  - Ghế xếp vòng cung quanh thảm; vầng vàng cho người đang tới lượt, vầng xanh lá cho người kế tiếp.
+  - Màn chính nằm ngang: trái là 3 lá + logo, phải là tên + các nút. Thông báo "mở bằng Chrome/Safari" trong Zalo là một viên nhỏ, bấm ✕ để tắt hẳn.
+  - Phòng chờ: thanh trên (số người, mã phòng bấm để mời, ổ khoá, ❓ 🔊, nút **Rời phòng**), hàng ghế avatar to (ghế trống / ghế khoá), thanh dưới (Luật phòng, Thêm máy, Mời bạn bè, Bắt đầu/Sẵn sàng). Không có khung chat.
+  - Bàn chơi: ❓ 🔊 ở **góc trên trái**, nút **Rời ván** ở **góc trên phải**. Nút rời dùng chung `ExitButton` (viên thuốc hình cửa).
+  - Bố cục: đối thủ một hàng trên cùng uốn vòng cung nhẹ, thảm + 2 cọc ở giữa, mình góc dưới trái, tay bài chìm dưới mép (chọn lá thì nhô lên trọn lá); vầng vàng cho người đang tới lượt, vầng xanh lá cho người kế tiếp.
+  - Hình lá bom: **mèo đen gian xảo** dùng chung cho Mèo Nổ, Giữ Boom, Bom Nguyên Tử (`CatBomb`). Lá bị Che Mắt: **mắt tím vòng tròn có dấu chân mèo** (`HypnoEye`), hết bị che thì sương tan mượt.
   - Thông báo "Tới lượt bạn!", rung (Android), giữ màn hình sáng, báo trên tab.
-  - Hiệu ứng Vả: tay mèo tát vào avatar người bị Vả ("BỐP!", má đỏ, avatar giật) kèm tiếng tát. Áp dụng cho Vả 1/2 Cái, Vả Chỉ Định, Tự Vả.
-  - Báo hiệu bằng hình thay cho bảng chữ: đồng hồ chờ Chặn dưới ô Bài đã đánh, dấu "Bị chặn / Hiệu lực", huy hiệu việc đang làm trên avatar.
+  - Mọi tác động lên cọc bài đều có hình + tiếng (xáo, Rút Lá Đít, Đảo Đầu Đuôi, Tiên Tri / Lộ Thiên Cơ / Đào Sâu, Xếp Lại, đặt lại bom, Boom Nguyên Tử).
+  - Âm thanh nhẹ nhàng: bom nổ là "Bùm mềm vang", bị loại là "Bóng bay xì hơi"; nhạc nền 2 bài (Bossa / 8-bit, 95 nhịp/phút), đổi trong menu 🔊.
+  - Hiệu ứng Vả: tay mèo tát vào avatar ("BỐP!") kèm tiếng tát.
+  - Báo hiệu bằng hình thay cho bảng chữ: đồng hồ chờ Chặn, dấu "Bị chặn / Hiệu lực", huy hiệu trên avatar.
 - Hiệu năng:
-  - Hiệu ứng liên tục chỉ đổi `transform`/`opacity`.
+  - Hiệu ứng liên tục chỉ đổi `transform`/`opacity` (đo 60fps trên bàn mẫu).
   - Hình SVG được `memo`.
   - Một bộ đếm giờ dùng chung (`useNow`).
   - Tải dần phần bàn chơi.
@@ -265,6 +279,7 @@ Wrangler sẽ tự build giao diện, đóng gói Durable Object và in ra đư�
 - PWA: cài app, mở lại khi không có mạng và chơi với máy. Trình duyệt kiểm thử chặn service worker nên chưa thử được.
 - Né tai thỏ (vùng an toàn) trên iPhone thật. Đã kiểm bằng giả lập kích thước tai thỏ.
 - Độ to của tiếng tát (lá Vả).
+- Phòng online nhiều người thật: rời ván → máy chơi thay → "Vào chơi tiếp"; khoá / mở ghế khi có người đang vào phòng.
 
 ### Ý tưởng đã đề xuất nhưng chưa làm
 
@@ -272,6 +287,8 @@ Wrangler sẽ tự build giao diện, đóng gói Durable Object và in ra đư�
 - Chạm dòng chữ chạy để xem 6–8 sự kiện gần nhất.
 - Tăng cỡ chữ nhỏ (~11px) trên điện thoại.
 - Link tunnel cố định (named tunnel).
+- Rời hẳn phòng giữa ván cũng để máy chơi thay tới hết ván (hiện vẫn tính bỏ cuộc).
+- Bộ sưu tập lá dạng hàng lướt ngang; khe tay bài khép mượt hơn khi lá rút về gộp vào chồng có sẵn.
 
 ### Ghi chú
 

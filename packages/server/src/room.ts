@@ -36,6 +36,8 @@ interface Member {
   online: boolean;
   /** Thời điểm mất kết nối (để biết khi nào máy bắt đầu chơi thay). */
   offlineSince?: number;
+  /** Đã rời bàn về phòng chờ giữa ván: máy chơi thay ngay (như mất kết nối), quay lại bàn là tự chơi tiếp. */
+  away?: boolean;
 }
 
 type Ack = Extract<S2C, { t: 'ack' }>;
@@ -207,15 +209,34 @@ export class Room {
     this.deps.changed();
   }
 
+  /** Rời ván giữa chừng = bị loại (LEFT); ván tiếp tục với người còn lại. */
+  private leaveGame(id: string) {
+    if (this.status === 'PLAYING' && this.game?.players.some((p) => p.id === id && p.status === 'PLAYING')) {
+      this.applyInternal({ type: 'LEAVE', playerId: id });
+    }
+  }
+
+  /**
+   * Rời bàn giữa ván về phòng chờ (away=true): không bị loại, máy chơi thay như khi mất kết nối.
+   * Quay lại bàn (away=false) thì tự chơi tiếp.
+   */
+  stepAway(id: string, away: boolean) {
+    const m = this.mustMember(id);
+    const inGame = this.status === 'PLAYING' && !!this.game?.players.some((p) => p.id === id && p.status === 'PLAYING');
+    const next = away && inGame;
+    if (!!m.away === next) return;
+    m.away = next;
+    this.broadcastRoom(); // cả bàn thấy "máy chơi thay"
+    this.schedule();
+    this.deps.changed();
+  }
+
   /** Người chơi chủ động rời phòng (hoặc hết thời gian chờ kết nối lại). */
   removeMember(id: string) {
     const m = this.members.find((x) => x.id === id);
     if (!m) return;
     this.clearMemberTimer(id);
-    // Rời giữa ván = bị loại (LEFT)
-    if (this.status === 'PLAYING' && this.game?.players.some((p) => p.id === id && p.status === 'PLAYING')) {
-      this.applyInternal({ type: 'LEAVE', playerId: id });
-    }
+    this.leaveGame(id);
     this.members = this.members.filter((x) => x.id !== id);
     this.recent.delete(id);
     if (!m.isBot) this.deps.memberRemoved(this, id);
@@ -260,11 +281,18 @@ export class Room {
     this.deps.changed();
   }
 
-  /** Chủ phòng đổi độ thông minh của máy ở phòng chờ — áp dụng từ ván kế tiếp. */
-  setBotLevel(byId: string, level: 'normal' | 'hard' | 'brutal') {
+  /**
+   * Chủ phòng chỉnh phòng ở phòng chờ: ổ khoá công khai / riêng tư, khoá / mở ghế.
+   * Không khoá được ghế đang có người, cũng không xuống dưới số người tối thiểu của luật.
+   */
+  setRoom(byId: string, change: { isPublic?: boolean; maxPlayers?: number }) {
     this.mustHost(byId);
     this.requireNotPlaying();
-    this.rules = { ...this.rules, botLevel: level };
+    if (change.isPublic !== undefined) this.isPublic = change.isPublic;
+    if (change.maxPlayers !== undefined) {
+      const floor = Math.max(this.members.length, this.rules.minPlayers);
+      this.maxPlayers = Math.min(Math.max(change.maxPlayers, floor), this.rules.maxPlayers);
+    }
     this.broadcastRoom();
     this.deps.changed();
   }
@@ -319,7 +347,10 @@ export class Room {
     this.game = null;
     this.seq = 0;
     this.log = [];
-    for (const m of this.members) m.ready = m.isBot;
+    for (const m of this.members) {
+      m.ready = m.isBot;
+      m.away = false;
+    }
     this.broadcastRoom();
     this.deps.changed();
   }
@@ -523,11 +554,11 @@ export class Room {
     this.schedule();
   }
 
-  /** Ai đang do máy điều khiển: bot, và người chơi mất kết nối quá autopilotAfterMs (máy chơi thay). */
+  /** Ai đang do máy điều khiển: bot, người đã rời bàn về phòng chờ, và người mất kết nối quá autopilotAfterMs. */
   private autoPlayers(): Member[] {
     const ap = this.deps.opts.autopilotAfterMs;
     const now = this.deps.now();
-    return this.members.filter((m) => m.isBot || (ap > 0 && !m.online && m.offlineSince !== undefined && now - m.offlineSince >= ap));
+    return this.members.filter((m) => m.isBot || m.away || (ap > 0 && !m.online && m.offlineSince !== undefined && now - m.offlineSince >= ap));
   }
 
   /** Người chơi đang được máy chơi thay (để hiện trên bàn). */

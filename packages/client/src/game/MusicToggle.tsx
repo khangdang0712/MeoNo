@@ -1,12 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
-import { Toggle } from '../screens/Settings';
-import { isMusicOn, onMusicChange, setMusicOn } from './music';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Pills, Toggle } from '../screens/Settings';
+import { getMusicTrack, isMusicOn, onMusicChange, setMusicOn, setMusicTrack, TRACKS, type MusicTrack } from './music';
 import { isMuted, onMuteChange, setMuted } from './sound';
+
+/** Trạng thái nhạc nền (bật/tắt + bài đang chọn) — cập nhật khi thay đổi ở bất kỳ đâu. */
+function useMusic() {
+  const on = useSyncExternalStore(onMusicChange, isMusicOn);
+  const track = useSyncExternalStore(onMusicChange, getMusicTrack);
+  return { on, track };
+}
+
+/** Bài nhạc trong menu: biểu tượng + tên ngắn. */
+const TRACK_OPTIONS: [MusicTrack, string][] = [
+  ['bossa', '☕ Bossa'],
+  ['chip', '👾 8-bit'],
+];
 
 /** Nút bật/tắt nhạc nền. className để đặt trong HUD bàn chơi hoặc nổi ở góc màn hình. */
 export function MusicToggle({ className = '' }: { className?: string }) {
-  const [on, setOn] = useState(isMusicOn());
-  useEffect(() => onMusicChange(setOn), []);
+  const { on } = useMusic();
   return (
     <button
       className={`${className} ${on ? '' : 'is-off'}`}
@@ -27,10 +39,9 @@ export function MusicToggle({ className = '' }: { className?: string }) {
 export function SoundMenu({ className = '' }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const [muted, setMutedState] = useState(isMuted());
-  const [music, setMusic] = useState(isMusicOn());
+  const { on: music, track } = useMusic();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => onMuteChange(setMutedState), []);
-  useEffect(() => onMusicChange(setMusic), []);
   // Bấm ra ngoài thì đóng
   useEffect(() => {
     if (!open) return;
@@ -61,6 +72,10 @@ export function SoundMenu({ className = '' }: { className?: string }) {
             <span>🎵 Nhạc nền</span>
             <Toggle label="Nhạc nền" checked={music && !muted} onChange={(on) => (muted ? undefined : setMusicOn(on))} />
           </label>
+          {/* Chọn bài nhạc nền: đổi là chuyển êm sang bài mới */}
+          <div className={`sound-track ${muted || !music ? 'is-disabled' : ''}`} title={TRACKS[track].name}>
+            <Pills label="Bài nhạc nền" value={track} options={TRACK_OPTIONS} onChange={setMusicTrack} />
+          </div>
         </div>
       )}
     </div>

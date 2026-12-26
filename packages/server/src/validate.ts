@@ -22,14 +22,20 @@ export function parseC2S(raw: string): C2S | null {
     case 'create_room':
       if (!Number.isInteger(m.maxPlayers)) return null;
       return { t: 'create_room', maxPlayers: m.maxPlayers, isPublic: !!m.isPublic, rules: sanitizeRules(m.rules) };
+    case 'set_room': {
+      if (m.maxPlayers !== undefined && !Number.isInteger(m.maxPlayers)) return null;
+      return {
+        t: 'set_room',
+        ...(typeof m.isPublic === 'boolean' ? { isPublic: m.isPublic } : {}),
+        ...(m.maxPlayers !== undefined ? { maxPlayers: m.maxPlayers } : {}),
+      };
+    }
     case 'join_room':
       return str(m.code, 12) ? { t: 'join_room', code: String(m.code).toUpperCase().trim() } : null;
     case 'set_ready':
       return { t: 'set_ready', ready: !!m.ready };
     case 'set_rules':
       return { t: 'set_rules', rules: sanitizeRules(m.rules) };
-    case 'set_bot_level':
-      return m.level === 'normal' || m.level === 'hard' || m.level === 'brutal' ? { t: 'set_bot_level', level: m.level } : null;
     case 'remove_bot':
       return str(m.playerId) ? { t: 'remove_bot', playerId: m.playerId } : null;
     case 'action': {
@@ -37,6 +43,8 @@ export function parseC2S(raw: string): C2S | null {
       const action = parseIntent(m.action);
       return action ? { t: 'action', requestId: m.requestId, expectedVersion: m.expectedVersion, action } : null;
     }
+    case 'step_away':
+      return typeof m.away === 'boolean' ? { t: 'step_away', away: m.away } : null;
     case 'quick_match':
     case 'leave_room':
     case 'add_bot':
@@ -93,17 +101,12 @@ function parseIntent(a: any): Intent | null {
 const clamp = (x: unknown, min: number, max: number, def: number) =>
   typeof x === 'number' && Number.isFinite(x) ? Math.min(max, Math.max(min, Math.round(x))) : def;
 
-/** Chỉ cho phép client chỉnh một số luật trong phạm vi an toàn. */
+/** Chỉ cho phép client chỉnh lá Chặn + thời gian (trong phạm vi an toàn); luật khác theo mặc định của engine. */
 export function sanitizeRules(r: any): RuleOverrides {
   const o: RuleOverrides = {};
   if (!r || typeof r !== 'object') return o;
   if (r.nope && typeof r.nope === 'object')
     o.nope = { enabled: r.nope.enabled !== false, reactionWindowMs: clamp(r.nope.reactionWindowMs, 2000, 15000, 4000) };
-  if (r.combos && typeof r.combos === 'object') o.combos = { pair: !!r.combos.pair, threeOfAKind: !!r.combos.threeOfAKind };
-  if (r.attack && typeof r.attack === 'object') o.attack = { stacking: !!r.attack.stacking };
-  if (typeof r.extraBombs === 'number') o.extraBombs = clamp(r.extraBombs, 0, 2, 0);
-  if (r.botLevel === 'normal' || r.botLevel === 'hard' || r.botLevel === 'brutal') o.botLevel = r.botLevel;
-  if (typeof r.extraDefusesInDrawPile === 'number') o.extraDefusesInDrawPile = clamp(r.extraDefusesInDrawPile, 0, 5, 0);
   if (r.timeouts && typeof r.timeouts === 'object') {
     const turn = clamp(r.timeouts.turnMs, 0, 180000, 20000);
     o.timeouts = { turnMs: turn === 0 ? 0 : Math.max(10000, turn) };

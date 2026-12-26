@@ -31,7 +31,7 @@ npm run cf:types    # sinh lại type binding sau khi sửa wrangler.jsonc
 
 - Typecheck nhanh client: `npx tsc --noEmit -p packages/client`.
 - Sửa `engine`, `config/*.json` hoặc `server` thì **phải khởi động lại server**. Sửa client chỉ cần `npm run build` rồi tải lại trang.
-- Bàn mẫu để thử giao diện (chỉ có ở bản dev): `http://localhost:5173/?sandbox=<tên>&bots=<số máy>`. Các tên có sẵn: `many`, `nope`, `target`, `blind`, `blindbomb`, `bomb`, `defuse`, `favor`, `seer`, `combo`, `cards`, `cards2`, `doom` (xem `client/src/screens/Sandbox.tsx`).
+- Bàn mẫu để thử giao diện (chỉ có ở bản dev): `http://localhost:5173/?sandbox=<tên>&bots=<số máy>`. Các tên có sẵn: `home` (màn chính, thêm `&notice=1`), `many`, `nope`, `target`, `blind`, `blindbomb`, `bomb`, `defuse`, `favor`, `seer`, `cards`, `cards2`, `doom` (xem `client/src/screens/Sandbox.tsx`).
 
 ## Nguyên tắc viết code (bắt buộc)
 
@@ -52,21 +52,26 @@ npm run cf:types    # sinh lại type binding sau khi sửa wrangler.jsonc
 | Hiệu ứng lá bài (registry) | `engine/src/effects/index.ts` |
 | Báo hành động đã có hiệu lực (mọi hiệu ứng) | `emitResolved` trong `engine/src/effects/resolved.ts` |
 | Lá bài, mặt sau, bụi sao | `client/src/game/Card.tsx` (`Card`, `CardBack`, `Sparks`) |
-| Hình vẽ SVG (lá, avatar, mặt sau) — đã `memo` | `client/src/game/art.tsx` |
+| Hình vẽ SVG (lá, avatar, mặt sau) — đã `memo`; bom mèo đen dùng chung cho mọi lá bom (`CatBomb`), mắt tím Che Mắt (`HypnoEye`) | `client/src/game/art.tsx` |
 | Hộp thoại nền | `Modal` trong `client/src/game/Modals.tsx` |
+| Nút rời phòng / rời ván (viên thuốc hình cửa) | `ExitButton` trong `client/src/game/ExitButton.tsx` |
+| Phòng chờ (online **và** chơi với máy — prop `local`; chủ phòng bấm ổ khoá đổi công khai, khoá / mở ghế để đổi số người tối đa — lệnh `set_room`), cấu hình máy local (`BOT_NAMES`, `LOCAL_ME_ID`, `SPEED_OPTIONS`) | `Lobby` trong `client/src/screens/Online.tsx`, `client/src/session/localConfig.ts` |
 | Ô cài đặt: nhóm, dòng, nút chọn, công tắc | `client/src/screens/Settings.tsx` (`SettingGroup`, `SettingRow`, `Pills`, `Toggle`) |
 | Giờ theo server, dùng chung một bộ đếm giờ cho mọi đồng hồ | `useNow`, `secondsLeft` trong `client/src/game/useNow.ts` (**không tự `setInterval`**) |
 | Đếm ngược: thanh / số giây | `client/src/game/Countdown.tsx`, `Seconds` trong `TableParts.tsx` |
+| Hiệu ứng mọi tác động lên cọc bài (xáo, rút đáy, đảo đầu đuôi, xem trước, xếp lại, chèn lá, bom chồng) | loại + thời lượng `client/src/game/pileFx.ts`, hình `PileFx` trong `TableParts.tsx`, tiếng `sfx.deck`, gọi qua `playPileFx` trong `GameTable.tsx`. **Thêm lá mới đụng tới cọc bài thì phải gắn hiệu ứng ở đây.** |
 | Avatar ghế + huy hiệu (bom, Che Mắt, ôm bom…), hiệu ứng Vả (`SlapFx`, `slapKey`) | `SeatAvatar`, `seatState`, `SlapFx` trong `TableParts.tsx`; tiếng tát `sfx.slap` |
+| Màn nằm ngang (tự xoay khi cầm dọc). **Mọi màn đều phải đặt trong `Stage`** để cả app một chiều; màn nội dung dài dùng `<Stage scroll>` | `Stage` trong `client/src/game/LandscapeStage.tsx` |
 | Toạ độ khi bàn chơi xoay 90° trên điện thoại | `client/src/game/stage.ts` (`toStageRect`, `toStagePoint`, `isRotated`) |
 | Đo phần tử, lá bay, giảm chuyển động | `client/src/game/Flights.tsx` (`rectOf`, `FlightLayer`, `prefersReducedMotion`) |
 | Kéo lá trong tay (lướt / kéo lên đánh / ấn giữ để xếp lại thứ tự) / kéo lá từ cọc | `client/src/game/useCardDrag.ts` (`ReorderHandlers`), `usePileDrag.ts` |
 | Ngưỡng kéo, mép trên tay bài, chặn cuộn iOS, cuộn tay bài tới một lá | `client/src/game/pointer.ts` (`DRAG_THRESHOLD`, `handCardsTop`, `blockTouchScrollWhile`, `scrollHandTo`) |
-| Gộp + sắp xếp tay bài | `groupHand` trong `client/src/game/hand.ts` |
+| Gộp + sắp xếp tay bài; chỗ giữ cho lá kéo từ cọc thả vào giữa tay (`NEW_CARD_SLOT`, `fillNewSlot`) | `client/src/game/hand.ts` |
 | Nhãn dài (máy tính) / ngắn (điện thoại) | `Lbl` trong `client/src/game/Lbl.tsx` |
 | Giữ màn hình sáng, báo trên tab | `useWakeLock`, `useTitleAlert` trong `client/src/game/useAttention.ts` |
 | Tên người chơi, mô tả sự kiện | `client/src/game/describe.ts` |
-| Âm thanh, rung | `client/src/game/sound.ts` (`sfx`, `haptic`, `noiseSource` có bộ đệm) |
+| Âm thanh, rung | `client/src/game/sound.ts` (`sfx`, `haptic`, `noiseSource` có bộ đệm, đường ra êm `softInput` cho tiếng nổ / bị loại) |
+| Nhạc nền (2 bài Bossa / 8-bit, đổi trong menu 🔊) | `client/src/game/music.ts` (`TRACKS`, `setMusicTrack`), menu ở `MusicToggle.tsx` |
 | Nhận biết thiết bị: Zalo/Messenger, iPhone, Android, đã cài app | `client/src/utils/device.ts` |
 | PWA: đăng ký service worker, nút cài app | `client/src/pwa.ts` (`setupPwa`, `usePwaInstall`), `screens/InstallApp.tsx` |
 
@@ -94,6 +99,7 @@ Util mới, không thuộc nhóm nào ở trên, đặt ở `client/src/utils/` 
   - Tự xử lý cuộn hoặc kéo khi bàn chơi đang xoay (vì `touch-action` hiểu theo trục màn hình thật).
   - Chặn `touchmove` khi đang kéo (iOS không luôn tôn trọng `touch-action`).
   - Phân biệt chạm nhẹ với kéo bằng ngưỡng px đặt thành hằng số.
+- Màn nằm ngang rất rộng nhưng thấp: **xếp nội dung thành cột cạnh nhau cho vừa một màn**, tránh bắt người chơi cuộn dọc.
 - Kiểm tra mọi thay đổi giao diện ở 3 cỡ: điện thoại dọc `375×812` (tự xoay), điện thoại ngang `844×390` (hoặc `812×375`), máy tính.
 - **Không dùng `scrollIntoView`** trong bàn chơi: nó cuộn cả các khung bên ngoài và đẩy lệch cả bàn (lá trong tay cố ý chìm dưới mép màn hình). Cuộn tay bài bằng `scrollHandTo`. Bàn chơi dùng `overflow: clip` để code không cuộn được.
 - Thảm giữa bàn giữ cố định, không để thông báo làm thảm co giãn. Ưu tiên báo bằng hình (vầng sáng, huy hiệu trên avatar, con dấu trên lá) hơn là bảng chữ.
@@ -120,6 +126,18 @@ Util mới, không thuộc nhóm nào ở trên, đặt ở `client/src/utils/` 
 2. `npm run build`.
 3. Mở bàn mẫu `?sandbox=...` ở các cỡ màn hình liên quan, xem tận mắt (ảnh chụp hoặc đo DOM).
 4. Nhắc người dùng có cần khởi động lại server hay chỉ cần tải lại trang.
+
+## Lỗi hay sai (đã từng gặp — đọc trước khi sửa)
+
+- **Chen `case` mới vào giữa nhóm `case` dùng chung một `return`** (`server/src/validate.ts`, `hub.ts`): các lệnh phía trên nhóm sẽ rơi xuống nhánh mới và bị chặn (từng làm hỏng `quick_match`, `leave_room`). Đặt `case` có xử lý riêng **trước** nhóm.
+- **Bỏ một cài đặt / tính năng mà chỉ bỏ giao diện**: phải dọn trọn đường đi — `RuleChoice` / `toOverrides` / `fromRules`, tin nhắn trong `protocol`, `validate.ts` (`sanitizeRules`), `hub.ts`, `room.ts`, test server, CSS, bàn mẫu trong `Sandbox.tsx`, danh sách bàn mẫu và bảng "Đồ dùng chung" ở file này.
+- **Thêm trường vào `RoomInfo`**: phòng chờ chơi với máy tự dựng `RoomInfo` ở `screens/LocalSetup.tsx` — nhớ điền ở đó.
+- **Rời ván online ≠ rời phòng**: rời ván là `step_away` (máy chơi thay, bấm "Vào chơi tiếp" để quay lại, không bị loại); rời phòng (`leave_room`) giữa ván mới bị loại. Đừng nhập hai đường này làm một.
+- **Đổi chỗ nút ở góc bàn chơi**: bảng bật ra (vd `.sound-pop`) phải mở về phía còn chỗ, và nút ở góc trên phải rộng hơn thì xem lại `--seat-pad` của hàng đối thủ.
+- **Thử ở trình duyệt mô phỏng**: đổi cỡ màn xong phải `window.dispatchEvent(new Event('resize'))` thì `html.rotated` / `html.compact` mới cập nhật. Lỗi Vite trong console ghi "from an earlier page load" là của lần tải cũ (lúc đang sửa dở), tải lại trang rồi xem lại.
+- **Thử phòng online trên server dev xong phải rời phòng**, đừng để sót phòng công khai cho Ghép trận nhanh nhặt phải.
+- **Hình vẽ phải là thiết kế riêng của game**: không chép nhân vật / chiêu thức / biểu tượng của tác phẩm có bản quyền (vd mắt Rinnegan, Rasengan) — lấy cảm hứng rồi vẽ khác hẳn.
+- **Sửa engine hoặc server rồi deploy**: Worker dùng lại `Hub` của `packages/server`, nên mọi thay đổi server/protocol chỉ lên mạng sau `npm run deploy`; server dev cục bộ thì tự khởi động lại (`tsx watch`).
 
 ## Không được
 

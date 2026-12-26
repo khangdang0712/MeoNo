@@ -21,11 +21,8 @@ import {
 import { SnapshotStore } from './store';
 import type { GameSession, Intent } from './types';
 
-export const BOT_NAMES = ['Bé Na', 'Chú Tũn', 'Cô Mimi', 'Anh Bơ'];
-
-export type BotSpeed = 'slow' | 'normal' | 'fast';
-/** Hệ số nhân thời gian chờ của bot. */
-export const SPEED_FACTOR: Record<BotSpeed, number> = { slow: 1.6, normal: 1, fast: 0.5 };
+import { BOT_NAMES, LOCAL_ME_ID, localBotId, SPEED_FACTOR, type BotSpeed } from './localConfig';
+export { BOT_NAMES, SPEED_FACTOR, type BotSpeed };
 
 export interface LocalOptions {
   humanName: string;
@@ -42,7 +39,7 @@ export interface LocalOptions {
  */
 export class LocalSession extends SnapshotStore implements GameSession {
   readonly kind = 'local' as const;
-  readonly myId = 'you';
+  readonly myId = LOCAL_ME_ID;
   private state!: GameState;
   private rng = cryptoRng();
   private bots: string[] = [];
@@ -63,8 +60,8 @@ export class LocalSession extends SnapshotStore implements GameSession {
     const seats = [{ id: this.myId, name: this.opts.humanName || 'Bạn' }];
     this.bots = [];
     for (let i = 0; i < this.opts.botCount; i++) {
-      seats.push({ id: `bot${i + 1}`, name: BOT_NAMES[i] });
-      this.bots.push(`bot${i + 1}`);
+      seats.push({ id: localBotId(i), name: BOT_NAMES[i] });
+      this.bots.push(localBotId(i));
     }
     this.mem = {};
     this.resetLog();

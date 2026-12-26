@@ -163,13 +163,16 @@ export function botThinkRange(phase: string): [number, number] {
   return [1300, 2300];
 }
 
+/** Độ thông minh mặc định của máy khi luật phòng không ghi (mọi ván, kể cả ghép trận nhanh). */
+export const DEFAULT_BOT_LEVEL = 'hard' as const;
+
 export function chooseBotAction(v: PlayerView, rng: Rng, mem: BotMemory = {}, peek?: CardInstance[]): GameAction | null {
   const me = v.you;
   if (!me || v.status !== 'PLAYING') return null;
   const self = v.players.find((p) => p.id === me);
   if (!self || self.status !== 'PLAYING') return null;
   // Độ thông minh: Khó = tận dụng mọi thông tin, giấu bom hiểm; Hủy diệt = như Khó + nhìn lén lá trên cùng (có hồi chiêu)
-  const level = v.rules.botLevel ?? 'normal';
+  const level = v.rules.botLevel ?? DEFAULT_BOT_LEVEL;
   const brutal = level === 'brutal';
   const hard = level === 'hard' || brutal;
   // Nhìn lén chỉ dùng lúc tới lượt mình quyết định; dùng xong phải chờ hồi chiêu

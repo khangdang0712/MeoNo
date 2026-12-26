@@ -1,6 +1,6 @@
 import type { CardDefinition } from '@meo-no/engine';
 import { useMemo, useState, type CSSProperties, type PointerEvent } from 'react';
-import { CardBackArt, CardFace } from './art';
+import { CardBackArt, CardFace, HypnoEye } from './art';
 
 interface CardProps {
   def: CardDefinition;
@@ -38,11 +38,14 @@ export function Sparks({ sparks, base }: { sparks: CSSProperties[]; base: number
   );
 }
 
+/** Số hạt sáng mỗi lá khi tan sương (ít cho nhẹ máy: tay bài có thể tới 10+ lá). */
+const UNFOG_SPARKS = 5;
+
 export function Card({ def, size = 'md', selected, dim, className = '', onClick, onPointerDown, title, unfog }: CardProps) {
   const Tag = onClick ? 'button' : 'div';
   const unfogging = unfog !== undefined && def.category !== 'hidden';
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const sparks = useMemo(() => (unfogging ? makeSparks(18) : []), [unfogging]);
+  const sparks = useMemo(() => (unfogging ? makeSparks(UNFOG_SPARKS) : []), [unfogging]);
   return (
     <Tag
       type={onClick ? 'button' : undefined}
@@ -56,11 +59,12 @@ export function Card({ def, size = 'md', selected, dim, className = '', onClick,
       {def.category === 'hidden' ? <CardFog /> : <CardFace def={def} />}
       {unfogging && (
         <>
-          {/* Sương lóe sáng rồi vỡ thành bụi sao bay lên */}
+          {/* Sương trôi lên rồi tan, vệt sáng lướt qua, vài hạt sáng — chỉ transform / opacity cho mượt */}
           <div className="card-unfog" style={{ animationDelay: `${unfog}ms` }} aria-hidden="true">
-            <CardFog />
+            <CardFog still />
           </div>
-          <Sparks sparks={sparks} base={unfog! + 250} />
+          <div className="card-unfog-sheen" style={{ animationDelay: `${unfog! + 120}ms` }} aria-hidden="true" />
+          <Sparks sparks={sparks} base={unfog! + 200} />
         </>
       )}
     </Tag>
@@ -71,18 +75,17 @@ export function Card({ def, size = 'md', selected, dim, className = '', onClick,
  * Lá bị Che Mắt: không úp lại mà bị một màn sương ma mị phủ kín — sương tím trôi lững lờ,
  * đôi mắt ma lấp ló chớp chớp. Mỗi lá lệch nhịp một chút cho tự nhiên.
  */
-function CardFog() {
+/** Lớp sương che mặt lá + mắt tím. `still`: đứng yên, không làm mờ (dùng khi đang tan — đỡ vẽ lại từng khung hình). */
+function CardFog({ still }: { still?: boolean }) {
   const [phase] = useState(() => -Math.random() * 6);
   return (
-    <div className="card-fog" style={{ '--fog-delay': `${phase}s` } as CSSProperties} aria-hidden="true">
+    <div className={`card-fog ${still ? 'is-still' : ''}`} style={{ '--fog-delay': `${phase}s` } as CSSProperties} aria-hidden="true">
       <span className="fog-mist m1" />
       <span className="fog-mist m2" />
       <span className="fog-mist m3" />
-      <span className="fog-eyes">
-        <i />
-        <i />
+      <span className="fog-eye">
+        <HypnoEye />
       </span>
-      <span className="fog-q">?</span>
     </div>
   );
 }

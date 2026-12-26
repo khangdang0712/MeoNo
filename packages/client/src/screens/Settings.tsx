@@ -1,13 +1,10 @@
 import type { ReactNode } from 'react';
 
 /** Nhóm tuỳ chọn có tiêu đề nhỏ, các hàng nằm trong một khung bo góc. */
-export function SettingGroup({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
+export function SettingGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="set-group">
-      <h3>
-        {title}
-        {action}
-      </h3>
+      <h3>{title}</h3>
       <div className="set-list">{children}</div>
     </section>
   );

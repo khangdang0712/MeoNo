@@ -1,8 +1,9 @@
 import { viewDef, type CardInstance, type PlayerView, type PublicPlayer } from '@meo-no/engine';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import { Avatar, CardBackArt } from './art';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Avatar, CardBackArt, HypnoEye } from './art';
 import { Card, makeSparks, Sparks } from './Card';
 import { CatPaw } from './Flights';
+import type { PileFxKind } from './pileFx';
 import { sfx } from './sound';
 import { secondsLeft, TICK_FAST, useNow } from './useNow';
 
@@ -102,15 +103,16 @@ function MarkedCards({ v, cards }: { v: PlayerView; cards: CardInstance[] }) {
 }
 
 /** Quạt bài úp dưới avatar đối thủ — số lá = số lá trên tay. */
-/** Mặt sau lá bị Che Mắt trong quạt bài: sương tím, mắt ma phát sáng. */
+/** Mặt sau lá bị Che Mắt trong quạt bài: sương tím + mắt tím. */
 function FanFogSvg() {
   return (
     <svg viewBox="0 0 100 120" aria-hidden="true">
       <rect x="2" y="2" width="96" height="116" rx="12" fill="#24164d" stroke="#b296ff" strokeWidth="5" />
       <ellipse cx="50" cy="40" rx="60" ry="22" fill="#cdb9ff" opacity="0.28" />
       <ellipse cx="50" cy="88" rx="55" ry="18" fill="#a68cff" opacity="0.22" />
-      <ellipse cx="36" cy="58" rx="9" ry="5" fill="#d6fbff" />
-      <ellipse cx="64" cy="58" rx="9" ry="5" fill="#d6fbff" />
+      <svg x="14" y="24" width="72" height="72" viewBox="0 0 100 100">
+        <HypnoEye />
+      </svg>
     </svg>
   );
 }
@@ -172,6 +174,49 @@ function doingOf(v: PlayerView, pid: string): { icon: string; label: string; dea
   if (v.phase === 'AWAITING_DIG' && v.dig?.playerId === pid) return { icon: '⛏️', label: 'Đang Đào Sâu', deadline: v.dig.deadline };
   if (v.phase === 'AWAITING_GARBAGE' && v.garbage?.waiting.includes(pid)) return { icon: '🗑️', label: 'Đang chọn lá bỏ vào cọc', deadline: v.garbage.deadline };
   return null;
+}
+
+/** Số lá dùng trong hiệu ứng xáo (chia đôi: chẵn bên trái, lẻ bên phải). */
+const SHUFFLE_CARDS = 8;
+/** Số lá ở nửa trên được nhấc lên khi chèn lá vào giữa cọc. */
+const INSERT_LIFT = 3;
+
+/** Một lá úp trong hiệu ứng cọc bài; `cls` chọn kiểu chuyển động (CSS .pfx-*), `i` / `n` cho lệch nhịp, xoè quạt. */
+function FxCard({ cls, i = 0, n = 1, bomb }: { cls: string; i?: number; n?: number; bomb?: boolean }) {
+  return (
+    <span className={`pfx-card ${cls}`} style={{ '--i': i, '--n': n, '--h': Math.floor(i / 2), '--k': i - (n - 1) / 2 } as CSSProperties}>
+      <CardBackArt />
+      {bomb && <span className="pfx-bomb">💣</span>}
+    </span>
+  );
+}
+
+/**
+ * Hiệu ứng khi có tác động lên cọc bài (xem pileFx.ts): mỗi loại một kiểu chuyển động, chỉ transform / opacity.
+ * `key` đổi mỗi lần để chạy lại từ đầu.
+ */
+export function PileFx({ kind, n }: { kind: PileFxKind; n: number }) {
+  const many = (cls: string, count: number, bomb?: boolean) => Array.from({ length: count }, (_, i) => <FxCard key={i} cls={cls} i={i} n={count} bomb={bomb} />);
+  return (
+    <span className={`pile-fx pfx-${kind}`} aria-hidden="true">
+      {kind === 'shuffle' && Array.from({ length: SHUFFLE_CARDS }, (_, i) => <FxCard key={i} cls={i % 2 ? 'is-r' : 'is-l'} i={i} n={SHUFFLE_CARDS} />)}
+      {kind === 'bottom' && <FxCard cls="is-under" />}
+      {kind === 'swap' && (
+        <>
+          <FxCard cls="is-bot" />
+          <FxCard cls="is-top" />
+        </>
+      )}
+      {(kind === 'peek' || kind === 'reorder') && many('is-fan', n)}
+      {kind === 'insert' && (
+        <>
+          <FxCard cls="is-in" />
+          {many('is-lift', INSERT_LIFT)}
+        </>
+      )}
+      {kind === 'stack' && many('is-drop', n, true)}
+    </span>
+  );
 }
 
 /** Trạng thái một ghế suy ra từ góc nhìn — dùng chung cho ghế đối thủ và ghế mình. */
@@ -352,78 +397,14 @@ export function MySeat({
 }
 
 /**
- * Xếp ghế đối thủ ngồi vòng quanh thảm: người đầu / cuối ngồi hai bên thảm, những người khác vòng phía trên.
- * Đo thảm thật (offset* — không bị ảnh hưởng khi cả sân khấu xoay ngang) và đo lại khi đổi kích thước.
- * Màn hẹp không đủ chỗ hai bên thảm → quay về kiểu cung tròn phía trên như cũ.
+ * Vị trí đối thủ: hàng trên cùng chia đều bề ngang, uốn thành vòng cung nhẹ ôm lấy bàn —
+ * người ở giữa cao nhất, càng ra hai đầu càng thấp (tối đa `--seat-drop`, CSS ở .arc).
+ * Chừa hai bên `--seat-pad` cho nút rời ván / luật chơi / âm thanh ở hai góc trên.
  */
-export function useSeatLayout(k: number, arcRef: RefObject<HTMLElement | null>, matRef: RefObject<HTMLElement | null>): CSSProperties[] {
-  const [pos, setPos] = useState<CSSProperties[] | null>(null);
-  useLayoutEffect(() => {
-    const arc = arcRef.current;
-    const mat = matRef.current;
-    if (!arc || !mat) return;
-    const measure = () => {
-      const row = mat.offsetParent as HTMLElement | null; // .center-row
-      if (!row) return;
-      const W = arc.offsetWidth;
-      const H = arc.offsetHeight;
-      const mx = row.offsetLeft - arc.offsetLeft + mat.offsetLeft;
-      const my = row.offsetTop - arc.offsetTop + mat.offsetTop;
-      const mw = mat.offsetWidth;
-      const mh = mat.offsetHeight;
-      const slot = arc.querySelector<HTMLElement>('.seat-slot');
-      const sw = slot?.offsetWidth || 110;
-      const sh = slot?.offsetHeight || 110;
-      const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
-      if (Math.min(mx, W - mx - mw) < sw + 6) {
-        // Không đủ chỗ hai bên thảm: cung tròn trong phần phía trên thảm
-        const rowH = row.offsetTop - arc.offsetTop;
-        setPos(
-          arcPositions(k).map((p) => ({ left: (W * parseFloat(p.left)) / 100, top: (rowH * parseFloat(p.top)) / 100 })),
-        );
-        return;
-      }
-      // Vòng cung (nửa elip) quanh thảm: hai đầu ngang giữa thảm, đỉnh phía trên thảm
-      const cx = mx + mw / 2;
-      const cy = my + mh / 2;
-      // Chừa khoảng thở giữa ghế và thảm: lấy một phần chỗ trống còn dư hai bên / phía trên
-      const gapX = clamp((Math.min(mx, W - mx - mw) - sw) * 0.6, 14, 80);
-      const gapY = clamp((my - sh) * 0.7, 6, 44);
-      const rx = mw / 2 + sw / 2 + gapX;
-      const ry = mh / 2 + sh / 2 + gapY;
-      // Ghế không được đè lên thảm: vùng cấm = thảm nới thêm nửa ghế
-      const hx = mw / 2 + sw / 2 + 6;
-      const hy = mh / 2 + sh / 2 + 4;
-      const degs = k === 1 ? [270] : k === 2 ? [205, 335] : Array.from({ length: k }, (_, i) => 180 + (i * 180) / (k - 1));
-      setPos(
-        degs.map((d) => {
-          const a = (d * Math.PI) / 180;
-          let dx = rx * Math.cos(a);
-          let dy = ry * Math.sin(a);
-          // Lỡ rơi vào góc thảm → đẩy ra ngoài theo hướng từ tâm (giữ dáng vòng cung)
-          if (Math.abs(dx) < hx && Math.abs(dy) < hy) {
-            const t = Math.min(Math.abs(dx) > 0.01 ? hx / Math.abs(dx) : Infinity, Math.abs(dy) > 0.01 ? hy / Math.abs(dy) : Infinity);
-            dx *= t;
-            dy *= t;
-          }
-          return { left: clamp(cx + dx, sw / 2 + 4, W - sw / 2 - 4), top: clamp(cy + dy - sh / 2, 2, H - sh - 2) };
-        }),
-      );
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(arc);
-    ro.observe(mat);
-    return () => ro.disconnect();
-  }, [k, arcRef, matRef]);
-  return pos ?? arcPositions(k);
-}
-
-/** Vị trí các đối thủ trên cung tròn phía trên bàn (theo thứ tự lượt, từ trái sang phải). */
-export function arcPositions(k: number): { left: string; top: string }[] {
+export function seatRowPositions(k: number): CSSProperties[] {
   return Array.from({ length: k }, (_, i) => {
-    const deg = 180 + ((i + 1) * 180) / (k + 1);
-    const a = (deg * Math.PI) / 180;
-    return { left: `${50 + 40 * Math.cos(a)}%`, top: `${82 + 76 * Math.sin(a)}%` };
+    const x = (i + 0.5) / k;
+    const fromCenter = Math.abs(x - 0.5) * 2; // 0 ở giữa → 1 ở mép
+    return { left: `calc(var(--seat-pad) + (100% - 2 * var(--seat-pad)) * ${x})`, top: `calc(var(--seat-drop) * ${(fromCenter * fromCenter).toFixed(3)})` };
   });
 }

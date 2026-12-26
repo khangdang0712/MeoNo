@@ -251,17 +251,22 @@ describe('server authoritative', () => {
   });
 });
 
-describe('độ thông minh của máy', () => {
-  it('chủ phòng đổi ngay ở phòng chờ, ván mới dùng mức đó; người khác không đổi được', async () => {
+describe('luật phòng', () => {
+  it('chủ phòng bấm ổ khoá đổi công khai, khoá / mở ghế; không khoá ghế đang có người; người khác không đổi được', async () => {
     const { port } = await server();
     const [host, b] = await roomWith(port, 2);
-    host.send({ t: 'set_bot_level', level: 'brutal' });
-    await b.until(() => b.room!.rules.botLevel === 'brutal', 3000, 'đổi mức');
+    host.send({ t: 'set_room', isPublic: true });
+    await b.until(() => b.room!.isPublic, 3000, 'công khai');
+    host.send({ t: 'set_room', maxPlayers: 3 });
+    await b.until(() => b.room!.maxPlayers === 3, 3000, 'khoá ghế');
+    host.send({ t: 'set_room', maxPlayers: 1 });
+    await b.until(() => b.room!.maxPlayers === 2, 3000, 'không khoá ghế có người');
+    host.send({ t: 'set_room', maxPlayers: 9 });
+    await b.until(() => b.room!.maxPlayers === 5, 3000, 'mở hết ghế');
     const err = b.nextError();
-    b.send({ t: 'set_bot_level', level: 'normal' });
+    b.send({ t: 'set_room', isPublic: false });
     expect((await err).code).toBe('NOT_HOST');
-    await startGame([host, b]);
-    expect(host.view!.rules.botLevel).toBe('brutal');
+    expect(host.room!.isPublic).toBe(true);
   });
 
   it('chủ phòng đổi luật ở phòng chờ → mọi người thấy luật mới, người khác phải sẵn sàng lại', async () => {
@@ -271,7 +276,8 @@ describe('độ thông minh của máy', () => {
     await host.until(() => host.room!.players.find((p) => p.id === b.playerId)!.status === 'READY', 3000, 'ready');
     host.send({ t: 'set_rules', rules: { nope: { enabled: false }, extraBombs: 1, timeouts: { turnMs: 30000 } } });
     await b.until(() => b.room!.rules.nope.enabled === false, 3000, 'luật mới');
-    expect(b.room!.rules.extraBombs).toBe(1);
+    // Luật không còn cho chỉnh (số bom thêm…) bị bỏ qua → giữ mặc định
+    expect(b.room!.rules.extraBombs).toBe(0);
     expect(b.room!.rules.timeouts.turnMs).toBe(30000);
     expect(b.room!.players.find((p) => p.id === b.playerId)!.status).toBe('WAITING');
     const err = b.nextError();
@@ -360,6 +366,22 @@ describe('mất kết nối & kết nối lại', () => {
     expect(cs[0].view!.currentPlayerId).not.toBe(leaver.playerId);
   });
 
+  it('rời bàn giữa ván → không bị loại, máy chơi thay; quay lại bàn thì tự chơi tiếp', async () => {
+    const { port } = await server();
+    const cs = await roomWith(port, 2, { nope: { enabled: false } });
+    await startGame(cs);
+    const [stay, away] = cs;
+    away.send({ t: 'step_away', away: true });
+    await stay.until(() => !!stay.room!.players.find((p) => p.id === away.playerId)!.autopilot, 3000, 'máy chơi thay');
+    expect(stay.view!.players.find((p) => p.id === away.playerId)!.status).toBe('PLAYING');
+    // Tới lượt người vắng thì máy đánh thay → ván vẫn chạy (lượt quay về người ở lại hoặc ván kết thúc)
+    if (stay.view!.currentPlayerId === stay.playerId) await stay.act({ type: 'DRAW' });
+    await stay.until(() => stay.view!.status === 'FINISHED' || stay.view!.currentPlayerId === stay.playerId, 5000, 'máy đánh thay');
+    away.send({ t: 'step_away', away: false });
+    await stay.until(() => !stay.room!.players.find((p) => p.id === away.playerId)!.autopilot, 3000, 'quay lại tự chơi');
+    expect(away.room).not.toBeNull();
+  });
+
   it('server khởi động lại giữa ván → khôi phục ván từ đĩa, người chơi kết nối lại bằng token', async () => {
     const dataDir = mkdtempSync(join(tmpdir(), 'meo-no-'));
     try {
@@ -395,7 +417,7 @@ describe('ván đầy đủ qua mạng', () => {
     const dataDir = mkdtempSync(join(tmpdir(), 'meo-no-'));
     try {
       const { port } = await server({ dataDir });
-      const cs = await roomWith(port, 2, { combos: { pair: true, threeOfAKind: true }, nope: { enabled: true, reactionWindowMs: 2000 }, timeouts: { bombMs: 300 } });
+      const cs = await roomWith(port, 2, { nope: { enabled: true, reactionWindowMs: 2000 }, timeouts: { bombMs: 300 } });
       cs[0].send({ t: 'add_bot' });
       cs[0].send({ t: 'add_bot' });
       await cs[0].until(() => cs[0].room!.players.length === 4);

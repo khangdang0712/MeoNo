@@ -5,7 +5,6 @@ import {
   canNope,
   canPlaySingle,
   cardName,
-  comboOptions,
   isMyTurn,
   nopeCardInHand,
   targetsFor,
@@ -16,6 +15,7 @@ import {
   type CardInstance,
   type PlayerView,
 } from '@meo-no/engine';
+import { ExitButton } from './ExitButton';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { GameSession, Intent, SessionSnapshot } from '../session/types';
 import { Avatar } from './art';
@@ -33,12 +33,12 @@ import {
   GameResult,
   Modal,
   ReorderFuture,
-  RequestPicker,
   RulesModal,
 } from './Modals';
-import { haptic, sfx } from './sound';
-import { MySeat, OpponentSeat, Seconds, useSeatLayout } from './TableParts';
-import { groupHand } from './hand';
+import { PILE_FX_MAX, PILE_FX_S, type PileFxKind, type PileFxState } from './pileFx';
+import { DEFLATE_AFTER_BOOM_S, haptic, sfx } from './sound';
+import { MySeat, OpponentSeat, PileFx, Seconds, seatRowPositions } from './TableParts';
+import { fillNewSlot, groupHand, NEW_CARD_SLOT } from './hand';
 import { scrollHandTo } from './pointer';
 import { Lbl } from './Lbl';
 import { useTitleAlert, useWakeLock } from './useAttention';
@@ -47,15 +47,21 @@ import { usePileDrag } from './usePileDrag';
 import { PendingDraw } from './PendingDraw';
 import { useEdgeGuard } from './useEdgeGuard';
 import { SoundMenu } from './MusicToggle';
-import { toStageRect, useRotatedStage } from './stage';
+import { toStageRect } from './stage';
+import { Stage } from './LandscapeStage';
 
 interface Props {
   session: GameSession;
   roomCode?: string;
+  /** Rời hẳn (nút ở bảng kết quả). */
   onExit: () => void;
+  /** Nút rời ván trong bàn chơi: về phòng chờ (online: máy chơi thay, quay lại được; chơi với máy: ván kết thúc). */
+  onBackToLobby: () => void;
   onPlayAgain?: () => void;
   playAgainLabel?: string;
   exitLabel?: string;
+  /** Giải thích khi hỏi xác nhận rời ván giữa chừng (online: máy chơi thay; chơi với máy: ván kết thúc). */
+  leaveNote?: string;
   /** Online: mốc (giờ server) phòng tự quay về phòng chờ sau khi ván kết thúc. */
   lobbyAt?: number | null;
 }
@@ -70,59 +76,39 @@ const SLAP_MS = 700;
 /** Lá mình vừa rút bay từ chỗ chờ (sát tay bài) vào đúng vị trí trên tay (ms) — gần nên nhanh. */
 const DRAW_LAND_MS = 420;
 /** Các sự kiện cho biết lệnh rút của một người đã có kết quả (rút trúng bom thì không có CARD_DRAWN). */
+/** Hết bị Che Mắt: các lá trong tay lần lượt tan sương, lá sau trễ hơn lá trước bấy nhiêu ms. */
+const UNFOG_STAGGER_MS = 80;
 const DRAW_RESULT_EVENTS = new Set(['CARD_DRAWN', 'EXPLODING_KITTEN_REVEALED', 'IMPLODING_REVEALED', 'PLAYER_IMPLODED']);
 /** Lá chờ rút tự huỷ sau ngần này (ms) nếu server không trả lời. */
 const PENDING_DRAW_TIMEOUT_MS = 4000;
+/** Bề rộng khe trống mở ra trên tay bài khi kéo lá từ cọc vào (tính theo bề rộng lá). */
+const DRAW_GAP_RATIO = 0.82;
+/** Giữ dấu "lá đáp vào khe đã mở sẵn" đủ lâu cho lá bay xong (ms) — để chỗ của nó không tách ra lần nữa. */
+const GAP_LANDING_MS = DRAW_LAND_MS + 400;
 const FLASH_MS_BY_KIND: Partial<Record<FlashKind, number>> = { myturn: 900 };
-type Picking =
-  | { mode: 'card'; iid: string; title: string; asCardId?: string }
-  | { mode: 'combo'; iids: string[]; size: number; step: 'target' | 'request'; targetId?: string };
+/** Đang chọn người chơi làm mục tiêu cho lá vừa đánh. */
+type Picking = { iid: string; title: string; asCardId?: string };
 
-export function GameTable({ session, roomCode, onExit, onPlayAgain, playAgainLabel = 'Chơi lại', exitLabel = 'Rời phòng', lobbyAt }: Props) {
+export function GameTable({ session, roomCode, onExit, onBackToLobby, onPlayAgain, playAgainLabel = 'Chơi lại', exitLabel = 'Rời phòng', leaveNote = 'Ván với máy sẽ kết thúc, bạn quay về phòng chờ.', lobbyAt }: Props) {
   const snap = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const v = snap.view;
   if (!v) return <div className="center-screen">Đang tải ván chơi…</div>;
-  return <Stage>{<Table key={v.gameId} snap={snap} v={v} session={session} roomCode={roomCode} onExit={onExit} onPlayAgain={onPlayAgain} playAgainLabel={playAgainLabel} exitLabel={exitLabel} lobbyAt={lobbyAt} />}</Stage>;
-}
-
-/**
- * "Sân khấu" của bàn chơi. Điện thoại cầm dọc (kể cả trình duyệt trong Zalo / Messenger bị khoá dọc):
- * cả bàn được xoay sẵn 90° (xem stage.ts) để người chơi chỉ cần cầm ngang máy — không cần trình duyệt cho phép xoay.
- */
-function Stage({ children }: { children: React.ReactNode }) {
-  useRotatedStage();
-  // Android Chrome: chạm đầu tiên thử vào toàn màn hình + khoá ngang (trình duyệt chỉ cho làm việc này sau một cú chạm)
-  useEffect(() => {
-    if (!matchMedia('(pointer: coarse)').matches) return;
-    const once = () => void lockLandscape();
-    window.addEventListener('pointerdown', once, { once: true, capture: true });
-    return () => window.removeEventListener('pointerdown', once, { capture: true });
-  }, []);
-  return <div className="game-stage">{children}</div>;
-}
-
-async function lockLandscape() {
-  try {
-    if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.();
-    await (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape');
-  } catch {
-    /* trình duyệt không hỗ trợ (iPhone) → người chơi tự xoay máy */
-  }
+  return <Stage>{<Table key={v.gameId} snap={snap} v={v} session={session} roomCode={roomCode} onExit={onExit} onBackToLobby={onBackToLobby} onPlayAgain={onPlayAgain} playAgainLabel={playAgainLabel} exitLabel={exitLabel} leaveNote={leaveNote} lobbyAt={lobbyAt} />}</Stage>;
 }
 
 
-function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel, exitLabel, lobbyAt }: Props & { snap: SessionSnapshot; v: PlayerView; playAgainLabel: string; exitLabel: string }) {
+
+function Table({ snap, v, session, roomCode, onExit, onBackToLobby, onPlayAgain, playAgainLabel, exitLabel, leaveNote, lobbyAt }: Props & { snap: SessionSnapshot; v: PlayerView; playAgainLabel: string; exitLabel: string; leaveNote: string }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [picking, setPicking] = useState<Picking | null>(null);
   /** Đang chọn mục tiêu: bấm thẳng vào avatar đối thủ (không mở popup). */
-  const pickingTarget = picking && (picking.mode === 'card' || picking.step === 'target') ? picking : null;
-  /** Ai chọn được: Che Mắt chọn được cả người hết bài; các lá khác cần người còn bài. */
-  const pickingDef = pickingTarget?.mode === 'card' ? v.hand.find((c) => c.iid === pickingTarget.iid) : undefined;
-  const pickingAs = pickingTarget?.mode === 'card' ? pickingTarget.asCardId : undefined;
+  const pickingTarget = picking;
+  /** Ai chọn được: Che Mắt chọn được cả người hết bài; các lá khác theo luật của lá. */
+  const pickingDef = pickingTarget ? v.hand.find((c) => c.iid === pickingTarget.iid) : undefined;
   const pickTargets = pickingTarget
     ? pickingDef && viewDef(v, pickingDef.cardId).category !== 'hidden'
-      ? targetsFor(v, viewDef(v, pickingAs ?? pickingDef.cardId))
-      : validTargets(v, pickingTarget.mode === 'combo')
+      ? targetsFor(v, viewDef(v, pickingTarget.asCardId ?? pickingDef.cardId))
+      : validTargets(v, false)
     : [];
   const [future, setFuture] = useState<CardInstance[] | null>(null);
   /** Lúc vừa hết bị Che Mắt (để chạy hiệu ứng sương tan trên bài); null = không có. */
@@ -149,6 +135,20 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
   const [hits, setHits] = useState<Set<string>>(new Set());
   /** Người vừa bị Vả → số thứ tự cú tát (đổi số để hiệu ứng chạy lại khi bị tát liên tiếp). */
   const [slaps, setSlaps] = useState<Record<string, number>>({});
+  /** Hiệu ứng đang chạy trên cọc bài (xáo, rút đáy, đảo đầu đuôi…); null = không. */
+  const [pileFx, setPileFx] = useState<PileFxState | null>(null);
+  const pileFxSeq = useRef(0);
+  /** Mọi tác động lên cọc bài: chạy hình + tiếng (sau `delayMs`, vd chờ lá bay vào cọc xong). */
+  const playPileFx = (kind: PileFxKind, n = 1, delayMs = 0) => {
+    const run = () => {
+      const key = ++pileFxSeq.current;
+      setPileFx({ key, kind, n: Math.max(1, Math.min(PILE_FX_MAX, n)) });
+      sfx.deck(kind, n);
+      setTimeout(() => setPileFx((f) => (f?.key === key ? null : f)), PILE_FX_S[kind] * 1000 + 100);
+    };
+    if (delayMs) setTimeout(run, delayMs);
+    else run();
+  };
   const slapSeq = useRef(0);
   const [busy, setBusy] = useState(false);
   const [freshIids, setFreshIids] = useState<Set<string>>(new Set());
@@ -169,21 +169,32 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
   /** Đang kéo lá trong tay bài: chèn vào trước nhóm có orderKey này ('' = cuối tay bài); null = không vẽ vạch chèn. */
   const [insertBefore, setInsertBefore] = useState<string | null>(null);
   useEffect(() => setHandOrder(null), [v.gameId]);
+  /** Khe trống trên tay bài cho lá đang kéo từ cọc: trước nhóm `before` ('' = cuối); chỉ mở khi tay bài chưa nhận lá (handLen). */
+  const [drawGap, setDrawGap] = useState<{ before: string; handLen: number } | null>(null);
+  /** Lá sắp đáp vào khe đã mở sẵn (kéo thả) → chỗ của nó không cần tách ra thêm lần nữa. */
+  const [gapLanding, setGapLanding] = useState(false);
+  useEffect(() => {
+    if (!gapLanding || drawGap) return;
+    const t = setTimeout(() => setGapLanding(false), GAP_LANDING_MS);
+    return () => clearTimeout(t);
+  }, [gapLanding, drawGap]);
+  /** Bỏ lá chờ + khe trống (server đã trả lời, lỗi, hết giờ, hết lượt). */
+  const clearPendingDraw = () => {
+    drawDropRef.current = null;
+    setPendingDraw(null);
+    setDrawGap(null);
+    setHandOrder((o) => (o?.includes(NEW_CARD_SLOT) ? o.filter((k) => k !== NEW_CARD_SLOT) : o));
+  };
   // Dự phòng: không còn ở lượt rút của mình (bom đang đập, đã qua lượt…) thì lá chờ không còn ý nghĩa
   const inMyDrawWindow = v.status === 'PLAYING' && v.currentPlayerId === v.you && v.phase === 'ACTION_WINDOW';
   useEffect(() => {
-    if (!inMyDrawWindow) {
-      drawDropRef.current = null;
-      setPendingDraw(null);
-    }
+    if (!inMyDrawWindow) clearPendingDraw();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inMyDrawWindow]);
   // An toàn: server không trả lời (mất mạng…) thì lá chờ tự biến mất, không treo mãi trên tay bài
   useEffect(() => {
     if (!pendingDraw) return;
-    const t = setTimeout(() => {
-      drawDropRef.current = null;
-      setPendingDraw(null);
-    }, PENDING_DRAW_TIMEOUT_MS);
+    const t = setTimeout(clearPendingDraw, PENDING_DRAW_TIMEOUT_MS);
     return () => clearTimeout(t);
   }, [pendingDraw]);
   const discardPileRef = useRef<HTMLButtonElement>(null);
@@ -276,6 +287,9 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
             // Vừa kéo lá từ cọc thả vào tay → bay tiếp (và lật mặt) từ đúng chỗ thả
             const waiting = d.playerId === v.you ? drawDropRef.current : null;
             if (to) push({ from: waiting ?? pile, to, face: viewDef(v, d.card.cardId), flip: true, duration: waiting ? DRAW_LAND_MS : 650, revealIid: d.card.iid });
+            // Lá vừa rút chiếm đúng chỗ giữ trong thứ tự tự xếp (lá bị che thì khoá theo từng lá, như groupHand)
+            const key = viewDef(v, d.card.cardId).category === 'hidden' ? d.card.iid : d.card.cardId;
+            setHandOrder((o) => fillNewSlot(o, key));
           } else {
             const to = fanOf(receiver);
             if (to) push({ from: pile, to, duration: 540, paw: !!d.takenBy });
@@ -320,6 +334,8 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
           const from = fanOf(d.playerId);
           // Mèo Hố Đen nằm ngửa: cả bàn thấy mặt lá khi nó quay lại cọc
           if (from && pile) push({ from, to: pile, face: d.card ? viewDef(v, d.card.cardId) : undefined, duration: 500 });
+          // Lá bay tới cọc rồi mới "chèn" vào giữa
+          playPileFx('insert', 1, 450);
           break;
         }
         case 'CARD_PLAYED':
@@ -374,15 +390,14 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
         }
         case 'DISCARD_RESHUFFLED': {
           if (discard && pile) for (let i = 0; i < 3; i++) push({ from: discard, to: pile, duration: 420 });
+          // Lá bay vào cọc xong thì xáo
+          playPileFx('shuffle', 1, 500);
           break;
         }
       }
     }
     // Server đã trả lời lệnh rút của mình (lá thường, Mèo Nổ hay Hố Đen) → bỏ lá chờ, lá thật đã bay tiếp từ chỗ đó
-    if (snap.lastBatch.events.some((e) => DRAW_RESULT_EVENTS.has(e.type) && (e.data as { playerId?: string }).playerId === v.you)) {
-      drawDropRef.current = null;
-      setPendingDraw(null);
-    }
+    if (snap.lastBatch.events.some((e) => DRAW_RESULT_EVENTS.has(e.type) && (e.data as { playerId?: string }).playerId === v.you)) clearPendingDraw();
     if (!add.length) return;
     for (const iid of hide) flightIids.current.add(iid);
     setFlights((f) => [...f, ...add]);
@@ -436,7 +451,9 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
           break;
         }
         case 'CARD_DRAWN':
-          if (!d.empty) sfx.draw();
+          // Rút Lá Đít: lá dưới đáy trượt ra (thay tiếng rút thường)
+          if (!d.empty && d.fromBottom) playPileFx('bottom');
+          else if (!d.empty) sfx.draw();
           if (!d.empty && ((d.takenBy as string | undefined) ?? d.playerId) === v.you) haptic(15);
           // Ôm bom bí mật: chỉ mình thấy hiệu ứng này
           if (d.playerId === v.you && d.held) push('hold', '🤫 Ôm bom bí mật nhờ Giữ Boom!', sfx.defuse);
@@ -475,13 +492,14 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
           push('mark', `👁️ Lá ${cardName(v, d.card.cardId)} của ${playerName(v, d.targetId, true)} bị lộ!`);
           break;
         case 'TOP_BOTTOM_SWAPPED':
-          push('shuffle', '↕️ Đảo đầu đuôi cọc bài!', sfx.shuffle);
+          push('shuffle', '↕️ Đảo đầu đuôi cọc bài!');
+          playPileFx('swap');
           break;
         case 'GARBAGE_STARTED':
           push('shuffle', '🗑️ Dọn Rác! Mỗi người bỏ 1 lá vào cọc', sfx.play);
           break;
         case 'GARBAGE_COLLECTED':
-          sfx.shuffle();
+          playPileFx('shuffle');
           break;
         case 'HANDS_SWAPPED':
           push('take', `🔄 ${playerName(v, d.actorId)} tráo tay với ${playerName(v, d.targetId, true)}!`, sfx.shuffle);
@@ -490,13 +508,20 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
           if (d.watched && typeof d.position === 'number') push('mark', `👁️ Mèo Nổ ở vị trí thứ ${d.position + 1}!`);
           break;
         case 'BOMBS_ON_TOP':
-          push('atomic', `☢️ ${d.count} Mèo Nổ lên đầu cọc bài!`, sfx.shuffle);
+          push('atomic', `☢️ ${d.count} Mèo Nổ lên đầu cọc bài!`);
+          playPileFx('stack', d.count);
           break;
         case 'PLAYER_ELIMINATED':
-          push('eliminated', d.playerId === v.you ? 'Bạn đã bị loại!' : `${playerName(v, d.playerId)} bị loại!`, sfx.eliminated);
+          // Bị loại vì nổ bom trong cùng lô: bùm… rồi mới xì hơi (không đè lên nhau)
+          {
+            const afterBoom = snap.lastBatch.events.some((x) => x.type === 'BOMB_EXPLODED' || x.type === 'PLAYER_IMPLODED');
+            push('eliminated', d.playerId === v.you ? 'Bạn đã bị loại!' : `${playerName(v, d.playerId)} bị loại!`, () => sfx.eliminated(afterBoom ? DEFLATE_AFTER_BOOM_S : 0));
+          }
           break;
         case 'DECK_SHUFFLED':
-          push('shuffle', 'Xáo bài!', sfx.shuffle);
+          // Tiếng xáo phát ngay cùng hiệu ứng trên cọc (không chờ tới lượt chữ "Xáo bài!" hiện)
+          push('shuffle', 'Xáo bài!');
+          playPileFx('shuffle');
           break;
         case 'PLAYER_BLINDED':
           if (d.targetId === v.you) {
@@ -509,6 +534,8 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
           if (d.playerId === v.you) setUnfogKey(Date.now());
           break;
         case 'FUTURE_SEEN':
+          // Ai đó xem trước / sắp xếp lại vài lá trên cùng: cả bàn thấy cọc xoè lên (chia sẻ lại thì không lặp)
+          if (!d.sharedBy && d.count > 0) playPileFx('peek', d.count);
           // Lộ Thiên Cơ: cả bàn cùng xem
           if (d.reveal && Array.isArray(d.cards)) {
             setFuture(d.cards as CardInstance[]);
@@ -518,6 +545,13 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
             setFutureTitle(d.sharedBy ? `🔮 ${playerName(v, d.sharedBy)} chia sẻ tương lai với bạn` : null);
           }
           break;
+        case 'FUTURE_ALTERED':
+          // Xếp lại xong: các lá đổi chỗ rồi úp lại (tự xếp do hết giờ cũng vậy)
+          if (d.count > 0) playPileFx('reorder', d.count);
+          break;
+        case 'DIG_STARTED':
+          playPileFx('peek', 2);
+          break;
         case 'TURN_STARTED':
           // Tới lượt mình: chữ lớn giữa bàn (iPhone không rung, đang tắt tiếng cũng không lỡ lượt)
           if (d.playerId === v.you) {
@@ -526,7 +560,7 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
           }
           break;
         case 'GAME_FINISHED':
-          push('win', d.winnerId === v.you ? 'Bạn thắng!' : `${playerName(v, d.winnerId)} thắng!`, d.winnerId === v.you ? sfx.win : sfx.eliminated);
+          push('win', d.winnerId === v.you ? 'Bạn thắng!' : `${playerName(v, d.winnerId)} thắng!`, d.winnerId === v.you ? sfx.win : () => sfx.eliminated());
           setTimeout(() => setShowResult(true), 2400);
           break;
       }
@@ -609,7 +643,7 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
   // Đang trong ván: giữ màn hình sáng; tới lượt mà đang ở tab khác thì đổi tiêu đề tab
   useWakeLock(v.status === 'PLAYING');
   useTitleAlert(myTurn, '🐾 Tới lượt bạn! · Mèo Nổ');
-  // Đối thủ theo thứ tự lượt bắt đầu từ người ngồi sau mình → xếp trái sang phải trên cung tròn
+  // Đối thủ theo thứ tự lượt bắt đầu từ người ngồi sau mình → xếp trái sang phải trên hàng ghế trên cùng
   const opponents = useMemo(() => {
     const i = v.players.findIndex((x) => x.id === v.you);
     return i < 0 ? v.players : [...v.players.slice(i + 1), ...v.players.slice(0, i)];
@@ -625,13 +659,9 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
     }
     return null;
   }, [v.status, v.currentPlayerId, v.players, v.turnDirection]);
-  const arcRef = useRef<HTMLElement>(null);
-  const matRef = useRef<HTMLDivElement>(null);
-  const seatPos = useSeatLayout(opponents.length, arcRef, matRef);
-  const combos = comboOptions(v);
+  const seatPos = useMemo(() => seatRowPositions(opponents.length), [opponents.length]);
   const selCard = v.hand.find((c) => c.iid === selected);
   const selDef = selCard ? viewDef(v, selCard.cardId) : null;
-  const selCombo = selCard ? combos.find((c) => c.cardId === selCard.cardId) : undefined;
   const discards = v.discardPile.slice(-4);
 
   /**
@@ -646,7 +676,7 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
       void send({ type: 'PLAY_CARD', cardIid: iid, targetId: targets[0].id, ...as }).then(() => setSelected(null));
       return;
     }
-    setPicking({ mode: 'card', iid, title, ...as });
+    setPicking({ iid, title, ...as });
   }
 
   /** Đánh một lá (đã kiểm tra đánh được): Mèo Thần thì hỏi hóa thân thành gì, lá chọn người thì chọn avatar. */
@@ -684,37 +714,14 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
     rememberFrom(card.iid);
     return send({ type: 'NOPE', cardIid: card.iid, actionId: v.pending.actionId, depth: v.pending.nopes.length });
   }
-  function startCombo(size: number) {
-    if (!selCombo) return;
-    const iids = selCombo.iids.slice(0, size);
-    for (const iid of iids) rememberFrom(iid);
-    // Chỉ còn đúng một người lấy bài được (ví dụ ván 2 người) → tự chọn luôn người đó
-    const targets = validTargets(v, true);
-    if (targets.length === 1) {
-      if (size === 3) setPicking({ mode: 'combo', iids, size, step: 'request', targetId: targets[0].id });
-      else {
-        void send({ type: 'PLAY_COMBO', cardIids: iids, targetId: targets[0].id });
-        setSelected(null);
-      }
-      return;
-    }
-    setPicking({ mode: 'combo', iids, size, step: 'target' });
-  }
   function onPickTarget(targetId: string) {
     if (!picking) return;
-    if (picking.mode === 'card') {
-      rememberFrom(picking.iid);
-      void send({ type: 'PLAY_CARD', cardIid: picking.iid, targetId, ...(picking.asCardId ? { asCardId: picking.asCardId } : {}) });
-      setPicking(null);
-      setSelected(null);
-    } else if (picking.size === 3) {
-      setPicking({ ...picking, step: 'request', targetId });
-    } else {
-      void send({ type: 'PLAY_COMBO', cardIids: picking.iids, targetId });
-      setPicking(null);
-      setSelected(null);
-    }
+    rememberFrom(picking.iid);
+    void send({ type: 'PLAY_CARD', cardIid: picking.iid, targetId, ...(picking.asCardId ? { asCardId: picking.asCardId } : {}) });
+    setPicking(null);
+    setSelected(null);
   }
+
 
   /** Đang bị Cướp Bài: chọn một lá trên tay rồi bấm "Đưa" (không mở popup). */
   const iAmFavorTarget = v.phase === 'AWAITING_FAVOR' && v.favor?.targetId === v.you;
@@ -746,12 +753,13 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
     giving ||
     (d.category === 'hidden' && canTryHidden) ||
     canPlaySingle(v, c) ||
-    combos.some((x) => x.cardId === c.cardId) ||
     (canNope(v) && d.effectHandler === 'nope') ||
     (d.category === 'defuse' && defuseNow),
   myMarked,
   myTurn && v.phase === 'ACTION_WINDOW',
   handOrder);
+  /** Khe trống đang mở (đóng ngay khi lá rút về tới tay — chỗ của lá thay vào khe). */
+  const gapOn = drawGap !== null && v.hand.length === drawGap.handLen;
   /** Đánh mò một lá bị che: lượt mình → đánh thử; cửa sổ phản hồi → Chặn thử. Server quyết định. */
   const tryHidden = (iid: string) => {
     rememberFrom(iid);
@@ -785,9 +793,6 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
     if (d.category === 'defuse') return defuseNow ? '' : `Dùng khi bạn rút phải Mèo Nổ: bom đập trên avatar thì bấm ${d.displayName} trước khi hết giờ.`;
     if (d.category === 'passive') return 'Lá bị động: chỉ cần giữ trên tay, không cần đánh.';
     if (d.effectHandler === 'nope') return 'Dùng khi có người vừa đánh bài (trong lúc chờ phản hồi).';
-    if (d.category === 'cat' && !v.rules.combos.pair && !v.rules.combos.threeOfAKind) return 'Lá mèo thường không có tác dụng khi đánh ra — giữ để đưa đi khi bị Cướp Bài.';
-    if (d.category === 'cat')
-      return `Lá mèo thường: cần ${v.rules.combos.pair ? '2 lá giống nhau (cặp: rút ngẫu nhiên 1 lá của người khác)' : ''}${v.rules.combos.pair && v.rules.combos.threeOfAKind ? ' hoặc ' : ''}${v.rules.combos.threeOfAKind ? '3 lá giống nhau (bộ ba: gọi tên lá muốn lấy)' : ''}.`;
     if (!amAlive(v)) return 'Bạn đã bị loại.';
     if (v.phase !== 'ACTION_WINDOW') return 'Chờ hành động hiện tại được giải quyết.';
     if (!myTurn) return 'Chưa đến lượt bạn.';
@@ -807,14 +812,13 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
     return send({ type: 'DEFUSE' });
   };
 
-  /** Lá có thể "đánh" bằng cách thả vào ô Bài đã đánh: đánh đơn, Chặn, Gỡ Boom, đưa khi bị Cướp Bài, hoặc mở chọn combo. */
+  /** Lá có thể "đánh" bằng cách thả vào ô Bài đã đánh: đánh đơn, Chặn, Gỡ Boom, đưa khi bị Cướp Bài. */
   const droppable = (c: CardInstance) =>
     giving ||
     (viewDef(v, c.cardId).category === 'hidden' && canTryHidden) ||
     canPlaySingle(v, c) ||
     (viewDef(v, c.cardId).effectHandler === 'nope' && canNope(v)) ||
-    (viewDef(v, c.cardId).category === 'defuse' && defuseNow) ||
-    combos.some((x) => x.cardId === c.cardId);
+    (viewDef(v, c.cardId).category === 'defuse' && defuseNow);
 
   function dropCard(iid: string, ghostRect: DOMRect | null) {
     const card = v.hand.find((c) => c.iid === iid);
@@ -840,10 +844,6 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
     }
     if (d.effectHandler === 'nope' && canNope(v) && v.pending) {
       void send({ type: 'NOPE', cardIid: iid, actionId: v.pending.actionId, depth: v.pending.nopes.length });
-      return;
-    }
-    if (combos.some((x) => x.cardId === card.cardId)) {
-      setSelected(iid); // bảng bên dưới cho chọn đánh cặp / bộ ba
       return;
     }
     setToast(reasonFor(d) || 'Không thể đánh lá này lúc này.');
@@ -874,22 +874,44 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
    * Rút bài — dùng chung cho bấm cọc, nút góc, phím tắt, kéo lá từ cọc. Lá úp bay ngay tới chờ trên tay bài
    * (không phải đợi server), server trả về thì lá thật bay tiếp từ đó.
    */
-  const drawCard = (from?: Rect | null) => {
+  const drawCard = (from?: Rect | null, x?: number) => {
     if (!isMyTurn(v) || busy) return;
+    // Kéo thả: lá mới nằm đúng chỗ thả → giữ chỗ trong thứ tự tự xếp, khe trống mở sẵn tới khi lá về
+    const before = x === undefined ? null : (drawGap?.before ?? insertionAt(x, null));
+    if (before !== null) {
+      const keys = [...new Set(handGroups.map((g) => g.orderKey))];
+      const at = before === '' ? keys.length : keys.indexOf(before);
+      keys.splice(at < 0 ? keys.length : at, 0, NEW_CARD_SLOT);
+      setHandOrder(keys);
+      setDrawGap({ before, handLen: v.hand.length });
+      setGapLanding(true);
+    }
     const start = from ?? rectOf(drawPileRef.current);
     const hand = rectOf(handRef.current);
     if (start && hand && !prefersReducedMotion()) {
       const w = rectOf(document.querySelector('.hand .card'))?.w ?? start.w;
-      const to = { x: hand.x + hand.w / 2 - w / 2, y: hand.y - w * 0.2, w, h: w * 1.2 };
+      const to = (before !== null && gapRect(before, w)) || { x: hand.x + hand.w / 2 - w / 2, y: hand.y - w * 0.2, w, h: w * 1.2 };
       drawDropRef.current = to;
       setPendingDraw({ key: Date.now(), from: start, to });
     }
-    void send({ type: 'DRAW' }, () => {
-      drawDropRef.current = null;
-      setPendingDraw(null);
-    });
+    void send({ type: 'DRAW' }, clearPendingDraw);
   };
-  const pileDrag = usePileDrag(handRef, (from) => drawCard(from));
+  /** Chỗ lá chờ nằm trong khe trống (khe mở bên trái nhóm `before`, '' = sau lá cuối), hơi nhô lên trên tay bài. */
+  const gapRect = (before: string, w: number): Rect | null => {
+    const slots = [...(handRef.current?.querySelectorAll<HTMLElement>('.hand-slot') ?? [])];
+    const slot = before === '' ? slots[slots.length - 1] : slots.find((s) => s.dataset.orderKey === before);
+    const r = rectOf(slot?.querySelector('.card'));
+    if (!r) return null;
+    const gap = w * DRAW_GAP_RATIO;
+    const x = before === '' ? r.x + r.w + gap / 2 - w / 2 : r.x - gap / 2 - w / 2;
+    return { x, y: r.y - w * 0.12, w, h: w * 1.2 };
+  };
+  /** Lá kéo từ cọc lơ lửng trên tay bài: mở khe trống ở chỗ sẽ chèn. */
+  const hoverDraw = (x: number | null) => {
+    const before = x === null || !isMyTurn(v) || busy ? null : insertionAt(x, null);
+    setDrawGap((prev) => (before === null ? null : prev?.before === before ? prev : { before, handLen: v.hand.length }));
+  };
+  const pileDrag = usePileDrag(handRef, drawCard, hoverDraw);
   /** Nhóm lá chứa lá iid → orderKey (để xếp lại cả chồng ×N cùng lúc). */
   const orderKeyOf = (iid: string) => handGroups.find((g) => g.cards.some((c) => c.iid === iid))?.orderKey ?? null;
   /** Vị trí chèn ứng với toạ độ x (sân khấu): trước lá đầu tiên có tâm nằm bên phải x; '' = cuối tay bài. */
@@ -933,9 +955,12 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
   return (
     <div className={`table wood ${pileDrag.dragging ? 'is-pile-drag' : ''} ${pileDrag.over ? 'is-pile-over' : ''} ${myTurn ? 'is-my-turn' : ''} ${dragCard ? 'is-dragging-card' : ''} ${dragCard && !iAmFavorTarget ? 'is-drag-play' : ''} ${drag.over && !iAmFavorTarget ? 'is-drag-over' : ''} ${dragCard && !dragOk ? 'is-drag-bad' : ''}`}>
       {/* Rời ván: góc trên bên trái, tách khỏi các nút bên phải để khỏi bấm nhầm */}
-      <button className="hud-btn hud-exit" onClick={() => (v.status === 'FINISHED' || !amAlive(v) ? onExit() : setConfirmLeave(true))} aria-label="Rời ván" title="Rời ván">
-        ⎋
-      </button>
+      <ExitButton
+        className="hud-exit"
+        label="Rời ván"
+        title="Rời ván, về phòng chờ"
+        onClick={() => (v.status === 'FINISHED' || !amAlive(v) ? onBackToLobby() : setConfirmLeave(true))}
+      />
       {/* ---- Nút điều khiển ---- */}
       <div className="hud">
         {roomCode && <span className="chip chip-room">Phòng {roomCode}</span>}
@@ -945,8 +970,8 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
         <SoundMenu className="hud-btn hud-sound" />
       </div>
 
-      {/* ---- Đối thủ trên cung tròn ---- */}
-      <section className="arc" ref={arcRef} aria-label="Người chơi khác">
+      {/* ---- Đối thủ: một hàng ngang trên cùng ---- */}
+      <section className="arc" aria-label="Người chơi khác">
         {opponents.map((pl, i) => (
           <OpponentSeat
             key={pl.id}
@@ -967,7 +992,7 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
       {/* ---- Giữa bàn ---- */}
       <section className="center-row">
         {/* Thảm chơi hình mèo ôm sát cọc bài + bài đã đánh, nằm giữa bàn */}
-        <div className="mat-zone" ref={matRef}>
+        <div className="mat-zone">
         {/* Đang cầm lá: cả bàn là vùng thả — gợi ý đổi theo vị trí lá */}
         {dragCard && !iAmFavorTarget && (
           <span className={`mat-drop-hint ${drag.over ? 'is-over' : ''} ${dragOk ? '' : 'is-bad'}`} role="status">
@@ -987,7 +1012,7 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
           <span className="tray-label">Cọc bài</span>
           <button
             ref={drawPileRef}
-            className={`pile draw-pile ${myTurn ? 'is-ready' : ''} ${pileDrag.dragging ? 'is-lifting' : ''}`}
+            className={`pile draw-pile ${myTurn ? 'is-ready' : ''} ${pileDrag.dragging ? 'is-lifting' : ''} ${pileFx ? `has-fx fx-${pileFx.kind}` : ''}`}
             onPointerDown={(e) => myTurn && v.phase === 'ACTION_WINDOW' && !busy && pileDrag.start(e)}
             onClick={() => !pileDrag.suppressClick.current && drawCard()} disabled={!myTurn || busy} aria-label={`Cọc bài, còn ${v.drawPileCount} lá${myTurn ? '. Bấm để rút' : ''}`}>
             {v.knownTopBombs > 0 && <span className="pile-bombs">💣×{v.knownTopBombs} trên cùng</span>}
@@ -999,6 +1024,7 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
             {v.drawPileCount > 2 && <CardBack className="stack-3" />}
             {v.drawPileCount > 1 && <CardBack className="stack-2" />}
             {v.drawPileCount > 0 ? <CardBack className="stack-1" /> : <div className="card-empty">Hết bài</div>}
+            {pileFx && <PileFx key={pileFx.key} kind={pileFx.kind} n={pileFx.n} />}
             <span className="pile-count">{v.drawPileCount}</span>
           </button>
         </div>
@@ -1099,14 +1125,14 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
           </span>
           {/* Nhiều chồng: xếp sát hơn để vừa một hàng mà không phải cuộn */}
           <div
-            className="hand"
             ref={handRef}
             // Ấn giữ là để nhấc lá xếp lại — không bật menu ấn giữ của trình duyệt (Android)
             onContextMenu={(e) => e.preventDefault()}
             onPointerDown={(e) => drag.start(null, e)}
             role="list"
             aria-label={`Bài trên tay (${v.hand.length} lá)`}
-            style={{ '--overlap': -Math.min(0.24, 0.06 + Math.max(0, handGroups.length - 6) * 0.04) } as React.CSSProperties}
+            className={`hand ${pileDrag.dragging ? 'is-gapping' : ''}`}
+            style={{ '--overlap': -Math.min(0.24, 0.06 + Math.max(0, handGroups.length - 6) * 0.04), '--draw-gap': DRAW_GAP_RATIO } as React.CSSProperties}
           >
             {v.hand.length === 0 && <div className="hand-empty">{amAlive(v) ? 'Bạn không còn lá nào trên tay.' : 'Bạn đang xem ván đấu.'}</div>}
             {handGroups.map((g, gi) => {
@@ -1123,7 +1149,7 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
                   data-iid={c.iid}
                   data-iids={iids.join(' ')}
                   data-order-key={g.orderKey}
-                  className={`hand-slot ${n === 0 ? 'is-arriving' : ''} ${n > 1 ? 'is-stack' : ''} ${insertBefore === g.orderKey ? 'insert-before' : ''} ${insertBefore === '' && gi === handGroups.length - 1 ? 'insert-after' : ''}`}
+                  className={`hand-slot ${n === 0 ? `is-arriving ${gapLanding ? 'from-gap' : ''}` : ''} ${n > 1 ? 'is-stack' : ''} ${gapOn && drawGap.before === g.orderKey ? 'gap-before' : ''} ${gapOn && drawGap.before === '' && gi === handGroups.length - 1 ? 'gap-after' : ''} ${insertBefore === g.orderKey ? 'insert-before' : ''} ${insertBefore === '' && gi === handGroups.length - 1 ? 'insert-after' : ''}`}
                   aria-label={n > 1 ? `${d.displayName} ×${n}` : undefined}
                 >
                   {n > 1 && <span className="stack-back b1" style={{ ['--card-color' as string]: d.color ?? '#888' }} aria-hidden="true" />}
@@ -1132,8 +1158,7 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
                   {d.category === 'exploding' && <span className="hand-tag hand-tag-bomb">🤫 Đang ôm</span>}
                   {g.marked && <span className="hand-tag hand-tag-mark">👁️ Bị lộ</span>}
                   <Card
-                    key={unfogKey ?? 'card'}
-                    unfog={unfogKey !== null ? gi * 140 : undefined}
+                    unfog={unfogKey !== null ? gi * UNFOG_STAGGER_MS : undefined}
                     def={d}
                     selected={selected === c.iid}
                     dim={!playable && d.category !== 'exploding'}
@@ -1230,29 +1255,18 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
 
       {pickingTarget && (
         <div className="target-hint" role="status">
-          <span>👆 Bấm vào avatar người chơi để {pickingTarget.mode === 'card' ? pickingTarget.title : `đánh combo ${pickingTarget.size} lá`}</span>
+          <span>👆 Bấm vào avatar người chơi để {pickingTarget.title}</span>
           <button className="btn btn-ghost btn-sm" onClick={() => setPicking(null)}>
             Hủy
           </button>
         </div>
-      )}
-      {picking?.mode === 'combo' && picking.step === 'request' && (
-        <RequestPicker
-          definitions={v.definitions}
-          onClose={() => setPicking(null)}
-          onPick={(requestedCardId) => {
-            void send({ type: 'PLAY_COMBO', cardIids: picking.iids, targetId: picking.targetId!, requestedCardId });
-            setPicking(null);
-            setSelected(null);
-          }}
-        />
       )}
       {/* Bấm một lá → popup chi tiết kèm nút đánh/đưa; bấm ra ngoài để tắt */}
       {selDef && selCard && !picking && (selDef.category !== 'hidden' || giving) && (
         <CardDetail def={selDef} onClose={() => setSelected(null)}>
           {iAmFavorTarget && <em className="detail-note is-ok">{favorActorName} xin bài bạn — bấm "Đưa" để đưa lá này.</em>}
           {iAmGarbage && <em className="detail-note is-ok">Dọn Rác: lá bạn chọn sẽ bị xáo vào cọc rút.</em>}
-          {reasonNotPlayable && !selCombo && <em className="detail-note">{reasonNotPlayable}</em>}
+          {reasonNotPlayable && <em className="detail-note">{reasonNotPlayable}</em>}
           <div className="detail-actions">
           {giving && (
             <button className="btn btn-primary" onClick={() => giveCard(selCard.iid)} disabled={busy}>
@@ -1269,11 +1283,6 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
               Đánh lá này
             </button>
           )}
-          {!giving && selCombo?.sizes.map((size) => (
-            <button key={size} className="btn btn-primary" onClick={() => startCombo(size)} disabled={busy}>
-              Đánh {size === 2 ? 'cặp' : 'bộ ba'}
-            </button>
-          ))}
           {canNope(v) && selDef.effectHandler === 'nope' && (
             <button className="btn btn-danger" onClick={() => void doNope()}>
               Chặn!
@@ -1302,9 +1311,9 @@ function Table({ snap, v, session, roomCode, onExit, onPlayAgain, playAgainLabel
       {showRules && <RulesModal definitions={v.definitions} rules={v.rules} deckCardIds={v.deckCardIds} onClose={() => setShowRules(false)} />}
       {confirmLeave && (
         <Modal title="Rời ván?" onClose={() => setConfirmLeave(false)}>
-          <p>Rời ván khi đang chơi sẽ bị tính là thua (bị loại). Bạn chắc chứ?</p>
+          <p>{leaveNote}</p>
           <div className="row-gap">
-            <button className="btn btn-danger" onClick={onExit}>
+            <button className="btn btn-danger" onClick={onBackToLobby}>
               Rời ván
             </button>
             <button className="btn" onClick={() => setConfirmLeave(false)}>

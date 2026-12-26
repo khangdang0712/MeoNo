@@ -103,7 +103,7 @@ Số lượng là **số mẫu**, sửa trong `deck.classic.json`. Logic không 
 | Xáo Bài | `shuffle` | 4 | — | Xáo cọc bài |
 | Tiên Tri (3 lá) / (5 lá) | `see_the_future` / `see_the_future_5` | 4 / 2 | ✓ / — | Bí mật xem 3 / 5 lá trên cùng |
 | Xếp Lại (5 lá) | `alter_the_future` | 2 | — | Bí mật xem và sắp xếp lại 5 lá trên cùng |
-| 5 lá mèo thường | `cat_*` | 5 × 4 | — | Không có tác dụng; dùng combo cặp/bộ ba nếu bật luật combo (mặc định tắt) |
+| 5 lá mèo thường | `cat_*` | 5 × 4 | — | Không có trong bộ bài hiện tại (luật combo cặp/bộ ba tắt, giao diện không còn chỗ bật) |
 
 Thêm lá mới gồm ba bước: (1) thêm định nghĩa vào `cards.json`, (2) nếu cần hiệu ứng mới thì thêm handler trong `engine/src/effects/` và đăng ký vào `effects/index.ts`, (3) thêm hình theo `artKey` trong `client/src/game/art.tsx`. `validateConfig` sẽ báo lỗi nếu cấu hình sai.
 

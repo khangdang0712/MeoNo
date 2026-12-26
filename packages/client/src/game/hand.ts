@@ -1,5 +1,14 @@
 import { viewDef, type CardDefinition, type CardInstance, type PlayerView } from '@meo-no/engine';
 
+/** Chỗ giữ trong thứ tự tự xếp cho lá sắp rút (kéo lá từ cọc thả vào giữa tay bài): lá mới chưa có vị trí sẽ nằm ở đây. */
+export const NEW_CARD_SLOT = '__new__';
+
+/** Thay chỗ giữ bằng khoá của lá vừa rút (đã có cùng loại trên tay → lá nhập vào chồng đó, bỏ chỗ giữ). */
+export function fillNewSlot(order: string[] | null, key: string): string[] | null {
+  if (!order?.includes(NEW_CARD_SLOT)) return order;
+  return order.includes(key) ? order.filter((k) => k !== NEW_CARD_SLOT) : order.map((k) => (k === NEW_CARD_SLOT ? key : k));
+}
+
 export interface HandGroup {
   key: string;
   /** Khoá để lưu thứ tự tự xếp: theo loại lá (lá bị Che Mắt thì theo từng lá — không lộ là lá gì). */
@@ -23,11 +32,12 @@ export function groupHand(
   isPlayable: (c: CardInstance, d: CardDefinition) => boolean,
   marked: Set<string>,
   playableFirst: boolean,
-  /** Thứ tự người chơi tự kéo thả (danh sách orderKey); null = tự sắp xếp. Lá chưa có trong danh sách (vừa rút) xếp cuối. */
+  /** Thứ tự người chơi tự kéo thả (danh sách orderKey); null = tự sắp xếp. Lá chưa có trong danh sách (vừa rút) nằm ở chỗ giữ NEW_CARD_SLOT, không có thì xếp cuối. */
   custom: string[] | null = null,
 ): HandGroup[] {
   const order = new Map(v.deckCardIds.map((id, i) => [id, i]));
   const customIdx = new Map((custom ?? []).map((k, i) => [k, i]));
+  const newIdx = customIdx.get(NEW_CARD_SLOT) ?? custom?.length ?? 0;
   const groups = new Map<string, HandGroup & { rank: number[] }>();
   v.hand.forEach((c, i) => {
     const def = viewDef(v, c.cardId);
@@ -48,7 +58,7 @@ export function groupHand(
         marked: isMarked,
         rank: [
           // Đã tự xếp: theo đúng thứ tự đó trước, lá mới chưa có vị trí thì xếp cuối
-          ...(custom ? [customIdx.get(orderKey) ?? custom.length] : []),
+          ...(custom ? [customIdx.get(orderKey) ?? newIdx] : []),
           ...(blind ? [0, 0, 0, i] : [playable && playableFirst && !custom ? 0 : 1, CATEGORY_RANK[def.category] ?? 9, order.get(c.cardId) ?? 999, i]),
         ],
       });

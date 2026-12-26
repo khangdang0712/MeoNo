@@ -30,20 +30,6 @@ export function Modal({ title, children, onClose, wide, tone }: { title: ReactNo
   );
 }
 
-/** Bộ ba: chọn loại bài muốn đòi. */
-export function RequestPicker({ definitions, onPick, onClose }: { definitions: CardDefinition[]; onPick: (cardId: string) => void; onClose: () => void }) {
-  const options = definitions.filter((d) => d.category !== 'exploding');
-  return (
-    <Modal title="Bạn muốn đòi lá gì?" onClose={onClose} wide>
-      <div className="card-grid">
-        {options.map((d) => (
-          <Card key={d.id} def={d} size="sm" onClick={() => onPick(d.id)} />
-        ))}
-      </div>
-    </Modal>
-  );
-}
-
 /** Đặt lại Mèo Nổ sau khi gỡ: chạm một nút là đặt luôn (vị trí là bí mật). */
 export function DefusePlacement({ view, offset, onPlace }: { view: PlayerView; offset: number; onPlace: (pos: number | 'random') => void }) {
   const max = view.drawPileCount;
@@ -453,15 +439,7 @@ export function RulesModal({ definitions, rules, deckCardIds, onClose }: { defin
           </li>
           <li>Lá Chặn: {rules.nope.enabled ? `bật, cửa sổ phản hồi ${rules.nope.reactionWindowMs / 1000}s` : 'tắt'}.</li>
           <li>Lá Vả: người sau phải thực hiện số lượt ghi trên lá{rules.attack.stacking ? ', cộng dồn với số lượt bạn còn nợ' : ''}.</li>
-          {(rules.combos.pair || rules.combos.threeOfAKind) && (
-            <li>
-              <b>Lá mèo thường</b> (Mèo Mướp, Mèo Mun, Tam Thể, Mèo Xiêm, Mèo Béo) đánh lẻ không có tác dụng, phải ghép lá giống nhau:
-              {rules.combos.pair && <> <b>cặp</b> 2 lá = rút ngẫu nhiên 1 lá của người bạn chọn;</>}
-              {rules.combos.threeOfAKind && <> <b>bộ ba</b> 3 lá = gọi tên 1 lá, người bị chọn có thì phải đưa.</>} Bấm vào lá mèo → "Đánh cặp" / "Đánh bộ ba" → bấm avatar
-              người muốn lấy bài. Combo cũng bị Chặn được.
-            </li>
-          )}
-          <li>Độ thông minh của máy: {rules.botLevel === 'brutal' ? 'Hủy diệt (nhìn lén lá trên cùng, hồi chiêu 3 lượt)' : rules.botLevel === 'hard' ? 'Khó' : 'Vừa'}.</li>
+          <li>Máy chơi ở mức Khó: nhớ vị trí bom, giấu bom hiểm, Chặn gắt.</li>
           <li>Thời gian lượt: {rules.timeouts.turnMs ? `${rules.timeouts.turnMs / 1000}s (hết giờ tự rút bài)` : 'không giới hạn'}.</li>
         </ul>
         <h3>Các lá bài</h3>

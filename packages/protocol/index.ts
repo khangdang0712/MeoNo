@@ -14,16 +14,20 @@ export const PROTOCOL_VERSION = 1;
 export type C2S =
   | { t: 'hello'; token?: string; name: string; protocol: number }
   | { t: 'create_room'; maxPlayers: number; isPublic: boolean; rules: RuleOverrides }
+  /** Chủ phòng đổi ở phòng chờ: công khai / riêng tư (ổ khoá), số ghế mở (khoá bớt ghế). */
+  | { t: 'set_room'; isPublic?: boolean; maxPlayers?: number }
   | { t: 'join_room'; code: string }
   | { t: 'quick_match' }
   | { t: 'leave_room' }
+  /** Bỏ cuộc giữa ván nhưng vẫn ở lại phòng (chờ ván sau ở phòng chờ). */
+  /** Rời bàn giữa ván về phòng chờ (away=true: máy chơi thay như mất kết nối) / quay lại bàn tự chơi tiếp (away=false). */
+  | { t: 'step_away'; away: boolean }
   | { t: 'set_ready'; ready: boolean }
   | { t: 'add_bot' }
   | { t: 'remove_bot'; playerId: string }
   /** Chủ phòng đổi luật chơi (ở phòng chờ) — luật đầy đủ như lúc tạo phòng. */
   | { t: 'set_rules'; rules: RuleOverrides }
   /** Chủ phòng đổi độ thông minh của máy (ở phòng chờ). */
-  | { t: 'set_bot_level'; level: 'normal' | 'hard' | 'brutal' }
   | { t: 'start_game' }
   /** requestId: chống gửi lặp; expectedVersion: chống action cũ. */
   | { t: 'action'; requestId: string; expectedVersion: number; action: Intent }

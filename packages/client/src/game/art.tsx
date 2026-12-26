@@ -182,20 +182,48 @@ function Note({ x, y, s = 1, fill }: { x: number; y: number; s?: number; fill: s
   );
 }
 
-/** Quả bom tròn kiểu hoạt hình. */
-function Bomb({ x, y, r, spark = true }: { x: number; y: number; r: number; spark?: boolean }) {
+/** Bán kính thân bom trong hình gốc của CatBomb (vẽ quanh tâm 48, 64) — để co giãn theo r. */
+const CAT_BOMB_R = 31;
+
+/**
+ * Bom mèo đen gian xảo (dùng chung cho Mèo Nổ, Giữ Boom, Bom Nguyên Tử): thân bom tròn có tai mèo,
+ * mắt vàng híp, đuôi là dây ngòi có tia lửa chập chờn. (x, y) = tâm thân bom, r = bán kính.
+ * badge: hình nhỏ vẽ trên thân bom (vd biểu tượng phóng xạ), toạ độ theo hình gốc.
+ */
+function CatBomb({ x, y, r, spark = true, badge }: { x: number; y: number; r: number; spark?: boolean; badge?: ReactElement }) {
+  const k = r / CAT_BOMB_R;
   return (
-    <g>
-      <circle cx={x} cy={y} r={r} fill="#2b2b33" />
-      <ellipse cx={x - 0.38 * r} cy={y - 0.4 * r} rx={0.26 * r} ry={0.16 * r} fill="#fff" opacity="0.35" transform={`rotate(-35 ${x - 0.38 * r} ${y - 0.4 * r})`} />
-      <rect x={x + 0.35 * r} y={y - 1.12 * r} width={0.42 * r} height={0.36 * r} rx={0.06 * r} fill="#55555f" transform={`rotate(35 ${x + 0.56 * r} ${y - 0.94 * r})`} />
-      <path d={`M${x + 0.72 * r},${y - 1.08 * r} q${0.3 * r},${-0.45 * r} ${0.62 * r},${-0.3 * r}`} stroke="#8d6e63" strokeWidth={0.1 * r} fill="none" strokeLinecap="round" />
+    <g transform={`translate(${x} ${y}) scale(${k}) translate(-48 -64)`}>
+      {/* Đuôi = dây ngòi đang cháy */}
+      <path d="M70,40 C78,26 74,16 82,12" stroke="#6d4c41" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <path d="M70,40 C78,26 74,16 82,12" stroke="#a1887f" strokeWidth="1" fill="none" strokeDasharray="2 3" />
       {spark && (
-        <g transform={`translate(${x + 1.34 * r} ${y - 1.38 * r})`}>
-          <polygon points={starPoints(0, 0, 0.34 * r, 0.13 * r, 6)} fill="#ff9800" />
-          <circle r={0.1 * r} fill="#fff59d" />
+        <g transform="translate(83 11)">
+          <g className="bomb-spark">
+            <polygon points="0,-7 2,-2 7,-2 3,1.5 4.5,7 0,3.5 -4.5,7 -3,1.5 -7,-2 -2,-2" fill="#ffd23f" />
+            <circle r="2.2" fill="#fff6c2" />
+          </g>
         </g>
       )}
+      <rect x="60" y="36" width="12" height="9" rx="2" fill="#5a5a66" transform="rotate(35 66 40)" />
+      {/* Tai */}
+      <path d="M24,48 L22,22 L40,36 Z" fill="#26262c" />
+      <path d="M27,44 L26,29 L36,37 Z" fill="#f6b8c8" />
+      <path d="M62,36 L72,24 L74,44 Z" fill="#26262c" />
+      {/* Thân bom tròn + vệt bóng */}
+      <circle cx="48" cy="64" r={CAT_BOMB_R} fill="#26262c" />
+      <ellipse cx="38" cy="50" rx="9" ry="5" fill="#fff" opacity="0.18" transform="rotate(-30 38 50)" />
+      {/* Mắt vàng híp gian xảo */}
+      <path d="M30,60 q7,-7 14,0 q-7,5 -14,0 Z" fill="#ffd23f" />
+      <path d="M52,60 q7,-7 14,0 q-7,5 -14,0 Z" fill="#ffd23f" />
+      <ellipse cx="37" cy="59.5" rx="1.6" ry="3" fill="#1a1a1a" />
+      <ellipse cx="59" cy="59.5" rx="1.6" ry="3" fill="#1a1a1a" />
+      <path d="M45.5,68 h5 l-2.5,3 Z" fill="#f48fb1" />
+      <path d="M42,75 q3,4 6,0 q3,4 6,0" stroke="#bbb" strokeWidth="1.4" fill="none" strokeLinecap="round" />
+      <g stroke="#9e9e9e" strokeWidth="1.3" strokeLinecap="round">
+        <path d="M34,70 l-12,-3 M34,73 l-12,2 M62,70 l12,-3 M62,73 l12,2" />
+      </g>
+      {badge}
     </g>
   );
 }
@@ -226,46 +254,10 @@ function SlapArm({ x, s = 1, tilt = 0 }: { x: number; s?: number; tilt?: number 
 }
 
 const ART: Record<string, () => ReactElement> = {
-  /* ---------- Mèo Nổ: KABOOM ---------- */
+  /* ---------- Mèo Nổ: bom mèo đen gian xảo, đuôi là dây ngòi ---------- */
   'cards/exploding_kitten': () => (
     <g>
-      <g stroke={INK} strokeWidth="1.6" strokeLinecap="round">
-        <path d="M38,16 L41,23" />
-        <path d="M51,12 L51,20" />
-        <path d="M64,16 L61,23" />
-      </g>
-      <path d="M31,44 L33,22 L47,35 Z" fill="#34343c" />
-      <path d="M69,44 L67,22 L53,35 Z" fill="#34343c" />
-      <path d="M34,40 L35,28 L43,35 Z" fill="#4c4c58" />
-      <path d="M66,40 L65,28 L57,35 Z" fill="#4c4c58" />
-      <ellipse cx="50" cy="66" rx="34" ry="31" fill="#34343c" />
-      <ellipse cx="62" cy="72" rx="18" ry="22" fill="#2a2a31" />
-      {[39, 61].map((x) => (
-        <g key={x}>
-          <circle cx={x} cy="59" r="10" fill="#eaf7ff" />
-          <circle cx={x} cy="60" r="8" fill="#8fd0f2" />
-          <circle cx={x} cy="60.5" r="5.2" fill="#1b2a3a" />
-          <circle cx={x - 3} cy="56.5" r="2.6" fill="#fff" />
-          <circle cx={x + 2.6} cy="63" r="1.3" fill="#fff" />
-        </g>
-      ))}
-      <path d="M31,64 C28,72 32,78 29,86" stroke="#8fd0f2" strokeWidth="3.6" fill="none" strokeLinecap="round" />
-      <path d="M69,64 C72,72 68,78 71,86" stroke="#8fd0f2" strokeWidth="3.6" fill="none" strokeLinecap="round" />
-      <circle cx="29" cy="88" r="2.6" fill="#8fd0f2" />
-      <circle cx="71" cy="88" r="2.6" fill="#8fd0f2" />
-      <path d="M47.5,71 L52.5,71 L50,74 Z" fill="#5a5a66" />
-      <path d="M45,79 q2.5,-2 5,0 q2.5,2 5,0" stroke="#6a6a76" strokeWidth="1.3" fill="none" strokeLinecap="round" />
-      <g>
-        {[18, 25.5, 33].map((x) => (
-          <g key={x}>
-            <rect x={x} y="76" width="7.5" height="21" rx="1.5" fill="#e53935" />
-            <rect x={x} y="76" width="7.5" height="2.6" rx="1" fill="#ff8a80" />
-          </g>
-        ))}
-        <rect x="17" y="85" width="24.5" height="3" fill="#8e1b1b" />
-        <path d="M22,76 q-2,-5 1,-8 M29,76 q0,-6 3,-8 M37,76 q2,-5 6,-6" stroke="#6d4c41" strokeWidth="1.2" fill="none" />
-        <ellipse cx="38" cy="92" rx="6.5" ry="4.6" fill="#34343c" />
-      </g>
+      <CatBomb x={48} y={64} r={CAT_BOMB_R} />
       <rect x="13" y="96" width="74" height="15.5" rx="7.75" fill="#1d1d22" />
       <text x="50" y="108.6" textAnchor="middle" fontSize="12.5" fontWeight="800" fill="#ffb02e" stroke="#7a2e00" strokeWidth="0.5" paintOrder="stroke" letterSpacing="0.6" className="card-title">
         KABOOM
@@ -320,7 +312,7 @@ const ART: Record<string, () => ReactElement> = {
       <polygon points={starPoints(52, 84, 34, 25, 16)} fill="#fff3c4" />
       <path d="M26,113 C24,96 34,86 52,86 C70,86 80,96 78,113 Z" fill="#f2a33a" />
       <CatHead cx={50} cy={64} r={15} fur="#f2a33a" stripes="#d9822a" eyes="happy" mouth="smile" blush />
-      <Bomb x={52} y={95} r={13} />
+      <CatBomb x={52} y={100} r={12} />
       <ellipse cx="38" cy="96" rx="6" ry="7.5" fill="#f2a33a" transform="rotate(-20 38 96)" />
       <ellipse cx="66" cy="97" rx="6" ry="7.5" fill="#f2a33a" transform="rotate(20 66 97)" />
       <path d="M74,48 c-2.6,-4 -8,-1.2 -4.6,3.4 l4.6,5 l4.6,-5 c3.4,-4.6 -2,-7.4 -4.6,-3.4 Z" fill="#ef476f" />
@@ -466,14 +458,23 @@ const ART: Record<string, () => ReactElement> = {
   /* ---------- Boom Nguyên Tử: bác học điên ---------- */
   'cards/atomic_bomb': () => (
     <g>
-      <circle cx="70" cy="64" r="17" fill="#ffd23f" />
-      <g fill="#2f3542">
-        {[0, 120, 240].map((a) => (
-          <path key={a} d="M70,64 L70,48 A16,16 0 0 1 83.86,56 Z" transform={`rotate(${a + 30} 70 64)`} />
-        ))}
-        <circle cx="70" cy="64" r="4.2" fill="#ffd23f" />
-        <circle cx="70" cy="64" r="2.8" />
-      </g>
+      <CatBomb
+        x={70}
+        y={65}
+        r={15}
+        badge={
+          <g>
+            <circle cx="48" cy="84" r="9" fill="#ffd23f" />
+            <g fill="#26262c">
+              {[0, 120, 240].map((a) => (
+                <path key={a} d="M48,84 L48,76 A8,8 0 0 1 54.93,80 Z" transform={`rotate(${a + 30} 48 84)`} />
+              ))}
+              <circle cx="48" cy="84" r="2" fill="#ffd23f" />
+              <circle cx="48" cy="84" r="1.3" />
+            </g>
+          </g>
+        }
+      />
       <path d="M18,113 C18,100 28,94 42,94 C56,94 64,100 66,113 Z" fill="#f4f4f4" />
       <path d="M42,94 L38,113 M42,94 L46,113" stroke="#d0d0d0" strokeWidth="1" />
       <polygon points={starPoints(42, 78, 19, 13, 14)} fill="#e7e7ef" />
@@ -1158,7 +1159,7 @@ function CardFaceSvg({ def }: { def: CardDefinition }) {
   );
 }
 
-/** Dấu chân mèo nhỏ (hoạ tiết mặt sau lá bài). */
+/** Dấu chân mèo nhỏ (hoạ tiết mặt sau lá bài, mắt Che Mắt). */
 function PawPrint({ x, y, s = 1, rot = 0, fill }: { x: number; y: number; s?: number; rot?: number; fill: string }) {
   return (
     <g transform={`translate(${x} ${y}) rotate(${rot}) scale(${s})`} fill={fill}>
@@ -1262,3 +1263,58 @@ function AvatarSvg({ id, eliminated }: { id: string; eliminated?: boolean }) {
     </svg>
   );
 }
+
+/** Vòng tròn trên tròng mắt Che Mắt: bán kính + số dấu chân mèo nằm trên vòng + góc bắt đầu (độ). */
+const EYE_RINGS = [
+  { r: 20, paws: 3, start: 30 },
+  { r: 33, paws: 4, start: -60 },
+];
+/** Số tia sáng mảnh toả ra trên tròng mắt. */
+const EYE_STREAKS = 48;
+const EYE_STREAK_LINES = Array.from({ length: EYE_STREAKS }, (_, i) => {
+  const a = (i / EYE_STREAKS) * 2 * Math.PI;
+  const r0 = 9 + (i % 3) * 3;
+  return { x1: 50 + r0 * Math.cos(a), y1: 50 + r0 * Math.sin(a), x2: 50 + 44 * Math.cos(a), y2: 50 + 44 * Math.sin(a) };
+});
+/** Vị trí dấu chân mèo trên các vòng (tính sẵn một lần). */
+const EYE_PAWS = EYE_RINGS.flatMap(({ r, paws, start }) =>
+  Array.from({ length: paws }, (_, i) => {
+    const deg = start + (i * 360) / paws;
+    const a = (deg * Math.PI) / 180;
+    return { x: 50 + r * Math.cos(a), y: 50 + r * Math.sin(a), rot: deg + 90 };
+  }),
+);
+
+/**
+ * Mắt tím của lá bị Che Mắt: tròng tròn tím có tia sáng, viền tối, hai vòng tròn mảnh có dấu chân mèo
+ * nằm trên vòng (nét riêng của Mèo Nổ), con ngươi đen và một đốm sáng phản chiếu.
+ */
+function HypnoEyeSvg() {
+  return (
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <defs>
+        <radialGradient id="hypno-eye-iris">
+          <stop offset="0" stopColor="#c9a6ff" />
+          <stop offset="0.62" stopColor="#9b5cf0" />
+          <stop offset="0.86" stopColor="#5b25a8" />
+          <stop offset="1" stopColor="#1a0833" />
+        </radialGradient>
+      </defs>
+      <circle cx="50" cy="50" r="48" fill="url(#hypno-eye-iris)" />
+      <g stroke="#e9dcff" strokeWidth="0.5" opacity="0.28">
+        {EYE_STREAK_LINES.map((l, i) => (
+          <line key={i} {...l} />
+        ))}
+      </g>
+      {EYE_RINGS.map(({ r }) => (
+        <circle key={r} cx="50" cy="50" r={r} fill="none" stroke="#120624" strokeWidth="1.6" />
+      ))}
+      {EYE_PAWS.map((p, i) => (
+        <PawPrint key={i} x={+p.x.toFixed(1)} y={+p.y.toFixed(1)} rot={Math.round(p.rot)} fill="#120624" />
+      ))}
+      <circle cx="50" cy="50" r="6.5" fill="#120624" />
+      <ellipse cx="34" cy="22" rx="3.2" ry="2" fill="#fff" opacity="0.9" transform="rotate(-25 34 22)" />
+    </svg>
+  );
+}
+export const HypnoEye = memo(HypnoEyeSvg);

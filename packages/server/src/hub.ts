@@ -174,14 +174,16 @@ export class Hub {
         return this.mustRoom(s).setReady(s.playerId, msg.ready);
       case 'add_bot':
         return this.mustRoom(s).addBot(s.playerId);
+      case 'set_room':
+        return this.mustRoom(s).setRoom(s.playerId, msg);
       case 'set_rules':
         return this.mustRoom(s).setRules(s.playerId, msg.rules);
-      case 'set_bot_level':
-        return this.mustRoom(s).setBotLevel(s.playerId, msg.level);
       case 'remove_bot':
         return this.mustRoom(s).removeBot(s.playerId, msg.playerId);
       case 'start_game':
         return this.mustRoom(s).start(s.playerId);
+      case 'step_away':
+        return this.mustRoom(s).stepAway(s.playerId, msg.away);
       case 'return_to_lobby':
         return this.mustRoom(s).returnToLobby(s.playerId);
       case 'sync': {

@@ -17,9 +17,14 @@ interface PileDragState {
 
 /**
  * Kéo lá trên cùng từ cọc bài thả vào tay để rút. Lá "bóng" (úp) đi theo ngón tay — di chuyển trực tiếp qua DOM;
- * thả trong vùng tay bài → onDraw (kèm vị trí lá bóng để lá rút được bay tiếp từ đó), thả chỗ khác → trượt về cọc.
+ * thả trong vùng tay bài → onDraw (kèm vị trí lá bóng để lá rút được bay tiếp từ đó, và toạ độ x để chèn đúng chỗ), thả chỗ khác → trượt về cọc.
+ * onHover: toạ độ x (sân khấu) khi lá đang lơ lửng trên tay bài, null khi ra ngoài — để tay bài mở sẵn khe chờ.
  */
-export function usePileDrag(handRef: RefObject<HTMLElement | null>, onDraw: (from: Rect | null) => void) {
+export function usePileDrag(
+  handRef: RefObject<HTMLElement | null>,
+  onDraw: (from: Rect | null, x: number) => void,
+  onHover?: (x: number | null) => void,
+) {
   const [dragging, setDragging] = useState(false);
   const [over, setOver] = useState(false);
   const ghostRef = useRef<HTMLDivElement | null>(null);
@@ -29,6 +34,8 @@ export function usePileDrag(handRef: RefObject<HTMLElement | null>, onDraw: (fro
   const suppressClick = useRef(false);
   const onDrawRef = useRef(onDraw);
   onDrawRef.current = onDraw;
+  const onHoverRef = useRef(onHover);
+  onHoverRef.current = onHover;
 
   useEffect(() => {
     /** Đã kéo xuống tới vùng tay bài (ngang mép trên các lá trở xuống, nới thêm một chút). */
@@ -65,6 +72,7 @@ export function usePileDrag(handRef: RefObject<HTMLElement | null>, onDraw: (fro
       place();
       const inside = isOver(e.clientX, e.clientY);
       setOver((prev) => (prev === inside ? prev : inside));
+      onHoverRef.current?.(inside ? toStagePoint(e.clientX, e.clientY).x : null);
     };
     const up = (e: PointerEvent) => {
       const s = state.current;
@@ -76,11 +84,12 @@ export function usePileDrag(handRef: RefObject<HTMLElement | null>, onDraw: (fro
         const r = g?.querySelector('.card')?.getBoundingClientRect();
         setDragging(false);
         setOver(false);
-        onDrawRef.current(r ? toStageRect(r) : null);
+        onDrawRef.current(r ? toStageRect(r) : null, toStagePoint(e.clientX, e.clientY).x);
         return;
       }
       // Thả hụt: lá trượt về lại cọc rồi mới biến mất
       setOver(false);
+      onHoverRef.current?.(null);
       if (g) {
         const anim = g.animate([{ transform: g.style.transform }, { transform: `translate(${s.pile.x}px, ${s.pile.y}px) rotate(0deg)` }], {
           duration: 260,
@@ -96,6 +105,7 @@ export function usePileDrag(handRef: RefObject<HTMLElement | null>, onDraw: (fro
       finish(s);
       setDragging(false);
       setOver(false);
+      onHoverRef.current?.(null);
     };
     const unblockTouch = blockTouchScrollWhile(() => state.current !== null);
     window.addEventListener('pointermove', move, { passive: false });

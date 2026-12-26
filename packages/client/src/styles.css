@@ -96,25 +96,13 @@ h1, h2, h3 { margin: 0; font-family: var(--font-display); }
   background: var(--bg-2); color: var(--text); min-height: 44px;
 }
 .code-input { font-size: 1.6rem !important; letter-spacing: 0.35em; text-transform: uppercase; text-align: center; font-weight: 900 !important; }
-.menu { display: flex; flex-direction: column; gap: 0.6rem; }
 .notice { background: rgba(255, 209, 102, 0.15); border: 1px solid rgba(255, 209, 102, 0.4); padding: 0.6rem 0.8rem; border-radius: 12px; margin: 0; }
-/* ---------- Màn cài đặt (Chơi với máy, Tạo phòng): nhóm → hàng (tên trái, nút phải) ---------- */
-.setup-panel { width: min(520px, 100%); gap: 1.1rem; }
+/* ---------- Ô cài đặt (Cài đặt, Luật phòng): nhóm → hàng (tên trái, nút phải) ---------- */
 .set-group { display: flex; flex-direction: column; gap: 0.4rem; }
 .set-group h3 { font-family: inherit; font-size: 0.72rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-left: 0.3rem; }
-.set-group h3 { display: flex; align-items: center; justify-content: space-between; }
-.set-fold { border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.72rem; font-weight: 900; letter-spacing: 0.04em; cursor: pointer; padding: 0 0.2rem; }
-.set-fold:hover { color: var(--text); }
-.set-collapsed {
-  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; text-align: left;
-  padding: 0.65rem 0.85rem; min-height: 54px; color: var(--text); font: inherit; cursor: pointer;
-}
-.set-collapsed:hover { background: rgba(255, 255, 255, 0.07); }
-.set-collapsed .set-label > span { font-size: 0.9rem; }
-.set-chevron { flex: none; font-size: 1.1rem; color: var(--muted); }
 .set-list { background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.65rem 0.85rem; min-height: 54px; }
-.set-row + .set-row, .set-list > .rule-guide { border-top: 1px solid var(--line); }
+.set-row + .set-row { border-top: 1px solid var(--line); }
 .set-label { display: flex; flex-direction: column; gap: 0.12rem; font-weight: 800; min-width: 0; }
 .set-label small { color: var(--muted); font-weight: 600; font-size: 0.74rem; line-height: 1.3; }
 .set-control { flex: none; display: flex; align-items: center; gap: 0.5rem; }
@@ -130,9 +118,6 @@ h1, h2, h3 { margin: 0; font-family: var(--font-display); }
 .switch.is-on { background: var(--accent); }
 .switch.is-on::after { transform: translateX(20px); }
 .set-select { font: inherit; font-size: 0.85rem; font-weight: 800; background: rgba(0, 0, 0, 0.28); color: var(--text); border: 0; border-radius: 999px; padding: 0.35rem 0.8rem; cursor: pointer; }
-.set-list > .rule-guide { border-radius: 0; border-left: 0; border-right: 0; border-bottom: 0; background: rgba(255, 209, 102, 0.06); }
-.setup-actions { display: flex; gap: 0.6rem; }
-.setup-actions .btn-primary { flex: 1; }
 /* Màn hẹp: nút điều khiển chỉ xuống dòng khi không đủ chỗ, và khi đó dồn sang phải */
 @media (max-width: 480px) {
   .set-row { flex-wrap: wrap; row-gap: 0.45rem; }
@@ -152,6 +137,17 @@ h1, h2, h3 { margin: 0; font-family: var(--font-display); }
   color: #ffc02e; text-shadow: 0 3px 0 #d9541e, 0 6px 0 #5b1fa3, 0 10px 18px rgba(0, 0, 0, 0.45);
 }
 .tagline { color: var(--muted); max-width: 26rem; margin: 0.6rem auto 0; }
+/* Màn chính nằm ngang (trong LandscapeStage): trái là logo, phải là các nút; nút ❓ 🔊 ở góc trên phải như phòng chờ */
+.home-room {
+  position: relative; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); align-items: center;
+  gap: clamp(16px, 4vw, 56px); max-width: 1100px; margin: 0 auto;
+  padding: calc(14px + var(--safe-t)) calc(14px + var(--safe-r)) calc(14px + var(--safe-b)) calc(14px + var(--safe-l));
+}
+.home-hud { position: absolute; top: calc(12px + var(--safe-t)); right: calc(14px + var(--safe-r)); z-index: 5; display: flex; gap: 10px; }
+.home-panel { width: 100%; max-height: 100%; overflow-y: auto; }
+.home-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.home-wide { grid-column: 1 / -1; }
+.home-menu .row-gap { justify-content: center; }
 
 /* ---------- Cards (mặt bài là SVG 100×120) ---------- */
 .card {
@@ -191,7 +187,7 @@ button.card { cursor: pointer; }
   /* Nội dung lùi khỏi tai thỏ / thanh vuốt; nền gỗ vẫn phủ kín ra sau */
   padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
   display: grid;
-  grid-template-rows: minmax(150px, 31%) minmax(0, 1fr) auto;
+  grid-template-rows: var(--seat-row-h) minmax(0, 1fr) auto;
   grid-template-areas: 'arc' 'center' 'me';
   /* Gỗ sáng màu mật ong, vân ván nhẹ */
   background-color: #dfa065;
@@ -203,7 +199,8 @@ button.card { cursor: pointer; }
 .table.wood::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 90px rgba(110, 50, 15, 0.38); }
 
 /* Nút điều khiển */
-.hud { position: absolute; right: calc(14px + var(--safe-r)); top: calc(14px + var(--safe-t)); z-index: 12; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+/* Bàn chơi: ? + 🔊 ở góc trên trái, nút rời ở góc trên phải (giống phòng chờ) */
+.hud { position: absolute; left: calc(14px + var(--safe-l)); top: calc(14px + var(--safe-t)); z-index: 12; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .chip-room { background: rgba(30, 14, 4, 0.55); color: #ffe7b8; font-size: 0.85rem; }
 .hud-btn {
   width: 50px; height: 50px; border-radius: 14px; border: 0; cursor: pointer; font-size: 1.35rem; font-weight: 900; color: #fff;
@@ -212,7 +209,15 @@ button.card { cursor: pointer; }
   transition: transform 0.1s;
 }
 .hud-btn:active { transform: translateY(2px); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25), 0 2px 6px rgba(0, 0, 0, 0.35); }
-.hud-exit { background: #f2643a; position: absolute; left: calc(14px + var(--safe-l)); top: calc(14px + var(--safe-t)); z-index: 12; }
+.hud-exit { position: absolute; right: calc(14px + var(--safe-r)); top: calc(14px + var(--safe-t)); z-index: 12; }
+/* Nút rời: viên thuốc tối mờ, viền đỏ nhạt — chạm vào mới đỏ hẳn */
+.exit-btn {
+  height: 42px; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0 0.95rem 0 0.75rem; cursor: pointer; white-space: nowrap;
+  border-radius: 999px; border: 1.5px solid rgba(255, 120, 90, 0.55); background: rgba(24, 10, 18, 0.55); color: #ffd9cf;
+  font: inherit; font-weight: 900; font-size: 0.9rem; backdrop-filter: blur(4px); transition: background 0.15s, color 0.15s, transform 0.1s;
+}
+.exit-btn:hover { background: #e8553a; border-color: #e8553a; color: #fff; }
+.exit-btn:active { transform: translateY(1px); }
 .hud-rules { background: #f2933a; }
 .hud-sound { background: #4a8fd8; }
 .sound-menu { position: relative; }
@@ -221,11 +226,17 @@ button.card { cursor: pointer; }
   display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 14px;
   background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); animation: fadeIn 0.12s;
 }
+/* Nút 🔊 nằm bên trái màn (bàn chơi) thì bảng mở sang phải */
+.hud .sound-pop { right: auto; left: calc(100% + 10px); }
 .sound-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 2px; font-weight: 800; font-size: 0.92rem; white-space: nowrap; cursor: pointer; }
 .sound-row.is-disabled { opacity: 0.45; pointer-events: none; }
+.sound-track { display: flex; justify-content: center; padding: 2px 0 4px; }
+.sound-track.is-disabled { opacity: 0.45; pointer-events: none; }
 
-/* Đối thủ trên cung tròn */
-.arc { grid-row: arc-start / center-end; grid-column: 1; position: relative; min-height: 0; pointer-events: none; }
+/* Đối thủ: hàng trên cùng uốn vòng cung nhẹ (vị trí: seatRowPositions). --seat-pad chừa chỗ cho nút ở hai góc trên,
+   --seat-drop = hai đầu thấp hơn giữa bao nhiêu. */
+.table.wood { --seat-row-h: 150px; }
+.arc { grid-area: arc; position: relative; min-height: 0; pointer-events: none; --seat-pad: 84px; --seat-drop: 44px; }
 .seat-slot { position: absolute; transform: translateX(-50%); z-index: 3; pointer-events: auto; transition: left 0.35s ease, top 0.35s ease; }
 /* Đang chọn mục tiêu: avatar chọn được sáng lên, bấm vào để chọn */
 .seat-slot.is-targetable { cursor: pointer; z-index: 46; }
@@ -244,15 +255,22 @@ button.card { cursor: pointer; }
 .wild-grid { max-height: 60vh; overflow: auto; }
 .wild-choice { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; background: none; border: 0; padding: 4px; border-radius: 10px; cursor: pointer; font-size: 0.75rem; font-weight: 800; color: inherit; width: 82px; }
 .wild-choice:hover { background: rgba(255, 255, 255, 0.08); }
-.rule-guide { font-size: 0.82rem; line-height: 1.45; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); border-radius: 10px; padding: 0.55rem 0.75rem; }
-.rule-guide ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
-.rule-guide li { margin: 0.15rem 0; }
+/* Nhắc mở bằng trình duyệt (Zalo / Messenger): dải nhỏ, bấm để xem hướng dẫn. Phòng chờ: nổi ngay trên thanh dưới;
+   màn chính: nằm dưới dòng giới thiệu (cột trái, khỏi đè lên các nút). */
 .inapp-notice {
-  position: relative; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem;
-  margin: 10px auto 0; width: min(760px, calc(100% - 20px)); padding: 0.7rem 0.9rem; border-radius: 14px;
-  background: #4a3410; border: 1px solid #ffd166; color: #ffe7b8; font-size: 0.88rem; line-height: 1.4;
+  position: absolute; left: 50%; bottom: calc(8px + var(--safe-b)); transform: translateX(-50%); z-index: 30;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; max-width: min(620px, calc(100% - 20px));
+  padding: 3px 4px 3px 12px; border-radius: 999px; background: rgba(74, 52, 16, 0.92); border: 1px solid rgba(255, 209, 102, 0.6);
+  color: #ffe7b8; font-size: 0.78rem; line-height: 1.35; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
 }
-.inapp-notice > div:first-child { flex: 1 1 260px; }
+.inapp-notice:not(.is-open) { flex-wrap: nowrap; white-space: nowrap; }
+.inapp-notice.is-open { border-radius: 14px; padding: 6px 4px 6px 12px; }
+.lobby-room .inapp-notice { bottom: calc(78px + var(--safe-b)); }
+html.compact .lobby-room .inapp-notice { bottom: calc(58px + var(--safe-b)); }
+.hero .inapp-notice { position: relative; left: auto; bottom: auto; transform: none; margin: 0.8rem auto 0; text-align: left; }
+.inapp-notice-main { background: none; border: 0; color: inherit; font: inherit; font-weight: 800; cursor: pointer; padding: 2px 0; }
+.inapp-notice-more { order: 3; flex-basis: 100%; padding: 0 8px 2px 0; }
+.inapp-notice-close { width: 24px; height: 24px; border-radius: 50%; border: 0; cursor: pointer; background: rgba(255, 255, 255, 0.12); color: inherit; font-weight: 900; font-size: 0.72rem; }
 .btn-sm { min-height: 0; padding: 0.35rem 0.8rem; font-size: 0.85rem; }
 .seat { display: flex; flex-direction: column; align-items: center; transition: opacity 0.2s, filter 0.2s; }
 .seat-name {
@@ -302,9 +320,9 @@ button.card { cursor: pointer; }
 .fan.is-blind .fan-card { filter: drop-shadow(0 0 3px rgba(150, 110, 255, 0.95)); animation: fanGhost 2.4s ease-in-out infinite; }
 .fan.is-blind .fan-card:nth-child(2n) { animation-delay: -1.2s; }
 @keyframes fanGhost { 50% { filter: drop-shadow(0 0 6px rgba(190, 160, 255, 1)); opacity: 0.85; } }
-.fan-unfog { position: absolute; inset: 0; animation: fanUnfog 1.2s ease-in forwards; }
+.fan-unfog { position: absolute; inset: 0; will-change: transform, opacity; animation: fanUnfog 0.75s cubic-bezier(0.4, 0, 0.2, 1) both; }
 .fan-unfog svg { width: 100%; height: 100%; display: block; }
-@keyframes fanUnfog { 0% { opacity: 1; } 25% { opacity: 1; filter: brightness(2); } 100% { opacity: 0; } }
+@keyframes fanUnfog { 0% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-30%); } }
 .fan-count { position: absolute; right: -6px; bottom: -6px; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 11px; background: #fff; color: var(--ink); font-size: 0.75rem; font-weight: 900; display: grid; place-items: center; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4); }
 
 /* Giữa bàn */
@@ -323,7 +341,8 @@ button.card { cursor: pointer; }
 .table-mat-ear::after { content: ''; position: absolute; inset: 14px; border-radius: 10px 4px 4px 4px; background: #ffb8c8; }
 .table-mat-ear.l { left: 14%; transform: rotate(35deg); }
 .table-mat-ear.r { right: 14%; transform: rotate(55deg); }
-.mat-zone { position: relative; z-index: 0; flex-shrink: 0; display: flex; align-items: center; gap: clamp(12px, 3vw, 40px); padding: 34px clamp(22px, 3.5vw, 48px) 26px; }
+/* Hai cọc cách nhau ~0.6 bề ngang lá: kéo thả không nhầm cọc bài với bài đã đánh */
+.mat-zone { position: relative; z-index: 0; flex-shrink: 0; display: flex; align-items: center; gap: calc(var(--pile-w) * 0.6); padding: 34px clamp(22px, 3.5vw, 48px) 26px; }
 .center-row {
   grid-area: center; position: relative; z-index: 0; min-height: 0;
   display: flex; align-items: center; justify-content: center; gap: clamp(12px, 3vw, 44px);
@@ -356,6 +375,88 @@ button.card { cursor: pointer; }
 .drop-in { animation: dropIn 0.35s cubic-bezier(0.2, 1.4, 0.4, 1); }
 @keyframes dropIn { from { transform: translateY(-90px) rotate(-14deg) scale(1.25); opacity: 0; } }
 .lbl-short { display: none; }
+/* Hiệu ứng trên cọc bài (PileFx, thời lượng khớp PILE_FX_S trong pileFx.ts và tiếng sfx.deck). Chỉ transform / opacity. */
+.draw-pile.fx-shuffle .card { opacity: 0; }
+.pile-fx { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.pfx-card {
+  position: absolute; inset: 0; border-radius: calc(var(--pile-w) * 0.11); overflow: hidden; z-index: var(--i);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35); animation: 0.9s cubic-bezier(0.45, 0, 0.25, 1) both;
+}
+.pfx-card svg { width: 100%; height: 100%; display: block; }
+.pfx-bomb { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(var(--pile-w) * 0.42); }
+/* Xáo: tách đôi → giữ → các lá rơi xen kẽ → gõ gọn */
+.pfx-shuffle .pfx-card { animation-duration: 0.72s; animation-delay: calc(var(--i) * 25ms); }
+.pfx-shuffle .is-l { animation-name: pfxShuffleL; }
+.pfx-shuffle .is-r { animation-name: pfxShuffleR; }
+@keyframes pfxShuffleL {
+  0% { transform: translateY(calc(var(--h) * -2px)); }
+  35%, 55% { transform: translate(-58%, calc(var(--h) * -2px - 6%)) rotate(-10deg); }
+  88% { transform: translateY(calc(var(--i) * -1.5px)) rotate(0); }
+  100% { transform: none; }
+}
+@keyframes pfxShuffleR {
+  0% { transform: translateY(calc(var(--h) * -2px)); }
+  35%, 55% { transform: translate(58%, calc(var(--h) * -2px - 6%)) rotate(10deg); }
+  88% { transform: translateY(calc(var(--i) * -1.5px)) rotate(0); }
+  100% { transform: none; }
+}
+/* Rút Lá Đít: lá dưới đáy trượt ra phía dưới rồi mờ đi (lá bay vào tay lo phần còn lại) */
+.pfx-bottom .is-under { animation: pfxBottom 0.5s ease-out both; }
+@keyframes pfxBottom {
+  0% { transform: translateY(4%); opacity: 1; }
+  100% { transform: translate(8%, 55%) rotate(6deg); opacity: 0; }
+}
+/* Đảo Đầu Đuôi: lá trên cùng vòng sang trái xuống đáy, lá đáy vòng sang phải lên đầu (đổi lớp ở giữa chừng) */
+.pfx-swap .is-top { z-index: 2; animation-name: pfxSwapTop; }
+.pfx-swap .is-bot { z-index: 1; animation-name: pfxSwapBot; }
+@keyframes pfxSwapTop {
+  0% { transform: none; z-index: 2; }
+  45% { transform: translate(-72%, -12%) rotate(-14deg); z-index: 2; }
+  55% { z-index: 1; }
+  100% { transform: translateY(5px) scale(0.97); z-index: 1; }
+}
+@keyframes pfxSwapBot {
+  0% { transform: translateY(5px) scale(0.97); z-index: 1; }
+  45% { transform: translate(72%, -12%) rotate(14deg); z-index: 1; }
+  55% { z-index: 2; }
+  100% { transform: none; z-index: 2; }
+}
+/* Xem trước (Tiên Tri, Lộ Thiên Cơ, Đào Sâu): vài lá trên cùng xoè quạt lên rồi úp lại */
+.pfx-peek .is-fan { animation-name: pfxPeek; animation-delay: calc(var(--i) * 40ms); animation-duration: 0.8s; }
+@keyframes pfxPeek {
+  0% { transform: none; }
+  25%, 70% { transform: translate(calc(var(--k) * 26%), -30%) rotate(calc(var(--k) * 9deg)); }
+  100% { transform: none; }
+}
+/* Xếp Lại: xoè lên, các lá đổi chỗ cho nhau, úp lại */
+.pfx-reorder .is-fan { animation-name: pfxReorder; animation-duration: 1.1s; }
+@keyframes pfxReorder {
+  0% { transform: none; }
+  20%, 35% { transform: translate(calc(var(--k) * 26%), -30%) rotate(calc(var(--k) * 9deg)); }
+  55%, 70% { transform: translate(calc(var(--k) * -26%), -36%) rotate(calc(var(--k) * -9deg)); }
+  100% { transform: none; }
+}
+/* Chèn lá vào giữa (đặt lại bom, chôn lá): nửa trên nhấc lên, lá trượt vào, khép lại */
+.pfx-insert .is-lift { animation-name: pfxLift; animation-duration: 0.8s; }
+.pfx-insert .is-in { animation-name: pfxInsert; animation-duration: 0.8s; }
+@keyframes pfxLift {
+  0% { transform: none; }
+  25%, 60% { transform: translateY(calc(-24% - var(--i) * 2px)) rotate(-5deg); }
+  100% { transform: none; }
+}
+@keyframes pfxInsert {
+  0% { transform: translate(75%, -10%); opacity: 0; }
+  30% { opacity: 1; }
+  65% { transform: translateY(-4%); }
+  100% { transform: none; }
+}
+/* Boom Nguyên Tử: từng quả bom rơi "thịch" lên đầu cọc */
+.pfx-stack .is-drop { animation: pfxDrop 0.2s cubic-bezier(0.5, 0, 0.9, 0.5) calc(var(--i) * 180ms) both; z-index: calc(var(--i) + 1); }
+@keyframes pfxDrop {
+  0% { transform: translateY(-130%) scale(1.12); opacity: 0; }
+  40% { opacity: 1; }
+  100% { transform: translateY(calc(var(--i) * -3px)); opacity: 1; }
+}
 /* Hiệu ứng Vả trên avatar (700ms, chạm má ở 26% ≈ 180ms — khớp SLAP_MS / SLAP_IMPACT_S trong code). Chỉ transform / opacity. */
 .slap-fx { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
 .slap-paw { position: absolute; width: 80%; aspect-ratio: 80 / 220; left: -66%; top: 2%; transform-origin: 50% 100%; animation: slapSwing 0.7s cubic-bezier(0.3, 0.75, 0.35, 1) both; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35)); }
@@ -484,7 +585,7 @@ html.compact .favor-paw-label { font-size: 0.7rem; max-width: 120px; padding: 0.
 .stopwatch.is-urgent span { color: #d62828; animation: blink 0.5s infinite; }
 
 /* Phần của mình: ghế + tay bài */
-.me { grid-area: me; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: 10px; padding: 0 16px 0 10px; z-index: 5; }
+.me { --hand-sink: 0.36; grid-area: me; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: 10px; padding: 0 16px 0 10px; z-index: 5; }
 .my-seat { position: relative; display: flex; flex-direction: column; align-items: center; padding-bottom: 12px; }
 .my-seat .seat-name { font-size: 1.25rem; position: relative; z-index: 2; }
 .my-avatar { position: relative; width: 96px; height: 96px; display: grid; place-items: center; }
@@ -508,7 +609,7 @@ html.compact .favor-paw-label { font-size: 0.7rem; max-width: 120px; padding: 0.
 .my-seat.is-dead { filter: grayscale(0.9); opacity: 0.7; }
 .my-seat { z-index: 8; }
 .my-seat .stopwatch { position: absolute; right: -34px; top: 26px; z-index: 9; }
-.hand-wrap { position: relative; min-width: 0; margin-top: -10px; }
+.hand-wrap { position: relative; min-width: 0; margin-top: calc(-1 * var(--hand-w) * var(--hand-sink) - 18px); }
 .hand-count {
   position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 6;
   font-family: var(--font-display); font-weight: 800; font-size: 1.3rem;
@@ -519,13 +620,18 @@ html.compact .favor-paw-label { font-size: 0.7rem; max-width: 120px; padding: 0.
   /* Cuộn ngang bằng tay tự xử lý (useCardDrag) để chạy đúng cả khi sân khấu xoay 90° → touch-action: none.
      overflow-x: auto buộc overflow-y cũng bị cắt → chừa đệm trên đủ cho lá được chọn nhô lên + nhãn,
      bù lại bằng margin âm ở .hand-wrap để không tốn chỗ. */
-  display: flex; justify-content: flex-start; overflow-x: auto; overflow-y: hidden; touch-action: none;
-  padding: 40px 12px 0; margin-bottom: calc(var(--hand-w) * -0.07);
-  min-height: calc(var(--hand-w) * 1.2 + 40px);
+  /* Lá chìm dưới mép màn hình --hand-sink × bề ngang (~30% chiều cao lá) như cầm bài thật; chọn lá thì nhô lên
+     đúng phần đó (--lift) để thấy trọn lá. Vùng đệm trên (chỗ cho lá nhô + nhãn) đè lên giữa bàn nhưng không chặn chạm. */
+  --lift: calc(var(--hand-w) * var(--hand-sink) + 6px);
+  display: flex; justify-content: flex-start; overflow-x: auto; overflow-y: hidden; touch-action: none; pointer-events: none;
+  padding: calc(var(--lift) + 18px) 12px 0; margin-bottom: calc(var(--hand-w) * var(--hand-sink) * -1);
+  min-height: calc(var(--hand-w) * 1.2 + var(--lift) + 18px);
   scrollbar-width: thin;
 }
 .hand .card { --w: var(--hand-w); }
-.hand-slot { margin: 0 calc(var(--hand-w) * var(--overlap, -0.06)); }
+/* Lá được chọn nhô lên đúng phần đang chìm → thấy trọn lá; nhãn + số lá chồng đi theo */
+.hand .card.is-selected { transform: translateY(calc(-1 * var(--lift))) scale(1.04); }
+.hand-slot { pointer-events: auto; margin: 0 calc(var(--hand-w) * var(--overlap, -0.06)); }
 .hand-slot:focus-within { z-index: 2; }
 .hand-slot:first-child { margin-left: auto; }
 .hand-slot:last-child { margin-right: auto; }
@@ -615,16 +721,78 @@ html.compact .favor-paw-label { font-size: 0.7rem; max-width: 120px; padding: 0.
 .rules-card p { margin: 0.2rem 0 0; font-size: 0.85rem; color: var(--muted); }
 
 /* ---------- Lobby ---------- */
-.room-code { font-family: var(--font-display); font-size: 2.6rem; font-weight: 800; letter-spacing: 0.3em; color: var(--accent); text-align: center; user-select: all; }
-.lobby-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
-.lobby-list li { display: flex; align-items: center; gap: 0.6rem; background: var(--panel-2); border-radius: 14px; padding: 0.4rem 0.75rem 0.4rem 0.4rem; }
-.lobby-list .avatar-svg { width: 44px; height: 44px; }
-.lobby-name { flex: 1; font-weight: 800; }
-.lobby-empty { opacity: 0.45; border: 1px dashed var(--line); background: transparent !important; justify-content: center; min-height: 52px; }
+.lobby-in { text-align: center; margin: 0.4rem 0 0.8rem; }
+/* Phòng chờ nằm ngang (trong LandscapeStage): thanh trên · hàng ghế · thanh dưới */
+.lobby-room {
+  position: relative; height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 14px;
+  padding: calc(12px + var(--safe-t)) calc(14px + var(--safe-r)) calc(12px + var(--safe-b)) calc(14px + var(--safe-l));
+}
+.lobby-top, .lobby-bottom { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.lobby-top-gap { flex: 1; }
+.lobby-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 0.45rem 0.9rem; border-radius: 999px; white-space: nowrap;
+  background: var(--panel); border: 1px solid var(--line); color: inherit; font: inherit; font-weight: 800;
+}
+.lobby-code { cursor: pointer; }
+.lobby-code b { color: var(--accent); font-family: var(--font-display); letter-spacing: 0.15em; }
+/* Ghế: tối đa 5 cột (--cols = số người tối đa), mỗi ghế không quá rộng */
+.lobby-seats {
+  list-style: none; margin: 0 auto; padding: 0; width: 100%; max-width: calc(var(--cols) * 220px); min-height: 0;
+  display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 14px; align-content: center;
+}
+.lobby-seat {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px;
+  aspect-ratio: 3 / 4; max-height: 100%; min-width: 0; padding: 12px 8px; border-radius: 18px;
+  background: var(--panel); border: 2px solid var(--line); box-shadow: var(--shadow);
+}
+.lobby-seat.is-me { border-color: var(--accent); }
+.lobby-seat.is-ready { border-color: var(--good); }
+.lobby-seat.is-off { opacity: 0.55; }
+.lobby-seat-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 900; font-size: 1.05rem; }
+.lobby-seat-avatar { flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; }
+.lobby-seat-avatar svg { width: auto; height: 100%; max-width: 100%; max-height: 150px; aspect-ratio: 1; }
+.lobby-seat-status { padding: 0.15rem 0.7rem; border-radius: 999px; background: var(--panel-2); color: var(--muted); font-size: 0.82rem; font-weight: 800; white-space: nowrap; }
+.lobby-seat.is-ready .lobby-seat-status { background: var(--good); color: var(--accent-ink); }
+.lobby-lock { cursor: pointer; }
+/* Nút tròn ở góc ghế: ✕ bỏ máy */
+.lobby-seat-corner {
+  position: absolute; top: -9px; right: -9px; z-index: 1; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--panel); cursor: pointer;
+  background: #f2643a; color: #fff; font-weight: 900; font-size: 0.8rem; line-height: 1;
+}
+/* Chữ Khoá / Mở khoá ở chính giữa ghế trống / ghế đã khoá (chủ phòng) */
+.lobby-seat-toggle {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 1; cursor: pointer; white-space: nowrap;
+  padding: 0.4rem 1rem; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text);
+  font: inherit; font-weight: 900; font-size: 0.9rem; box-shadow: var(--shadow);
+}
+.lobby-seat-toggle:hover { background: var(--accent); color: var(--accent-ink); }
+html.compact .lobby-seat-toggle { padding: 0.3rem 0.75rem; font-size: 0.8rem; }
+.lobby-seat.is-empty { background: transparent; border-style: dashed; box-shadow: none; justify-content: center; opacity: 0.6; }
+.lobby-seat.is-empty:has(.lobby-seat-toggle), .lobby-seat.is-locked:has(.lobby-seat-toggle) { opacity: 1; }
+.lobby-seat:has(.lobby-seat-toggle) > :not(.lobby-seat-toggle) { opacity: 0.6; }
+.lobby-seat.is-locked { background: rgba(0, 0, 0, 0.18); border-color: transparent; box-shadow: none; justify-content: center; opacity: 0.7; }
+.lobby-seat-lockicon { flex: 1; min-height: 0; display: grid; place-items: center; font-size: 2.4rem; filter: grayscale(1); opacity: 0.6; }
+/* Bóng người ở ghế trống: đầu tròn + vai */
+.lobby-ghost {
+  width: 62%; aspect-ratio: 1; flex-shrink: 1; min-height: 0;
+  background:
+    radial-gradient(circle at 50% 34%, rgba(255, 255, 255, 0.22) 0 24%, transparent 25%),
+    radial-gradient(ellipse 46% 34% at 50% 100%, rgba(255, 255, 255, 0.22) 0 98%, transparent 100%);
+}
+.lobby-rules {
+  min-width: 0; max-width: 44%; display: flex; flex-direction: column; gap: 2px; padding: 0.45rem 0.8rem; text-align: left; cursor: pointer;
+  border-radius: 14px; background: var(--panel); border: 1px solid var(--line); color: inherit; font: inherit;
+}
+.lobby-rules-head { font-weight: 900; font-size: 0.85rem; color: var(--accent); }
+.lobby-rules-text { font-size: 0.8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lobby-main { position: relative; display: flex; flex-direction: column; align-items: center; }
+.lobby-main .btn-big { min-width: 170px; }
+.lobby-hint { position: absolute; bottom: calc(100% + 4px); right: 0; white-space: nowrap; color: var(--muted); font-weight: 700; }
+.lobby-note { flex: 1; margin: 0; font-weight: 700; }
 
 /* ---------- Responsive ---------- */
 @media (max-height: 700px) and (min-width: 601px) {
-  .table.wood { grid-template-rows: minmax(132px, 30%) minmax(0, 1fr) auto; }
+  .table.wood { --seat-row-h: 132px; }
   .seat-avatar { width: 54px; height: 54px; border-width: 3px; }
   .seat-name { font-size: 1rem; }
   .my-avatar { width: 80px; height: 80px; }
@@ -634,10 +802,9 @@ html.compact .favor-paw-label { font-size: 0.7rem; max-width: 120px; padding: 0.
 @media (max-width: 600px) {
   html:not(.rotated) { --hand-w: 92px; --pile-w: 70px; }
   html:not(.rotated) .table.wood { grid-template-rows: auto minmax(118px, 22%) minmax(0, 1fr) auto; grid-template-areas: 'hud' 'arc' 'center' 'me'; }
-  html:not(.rotated) .hud { position: static; grid-area: hud; flex-direction: row; justify-content: flex-end; padding: 8px 10px 0; gap: 8px; }
-  html:not(.rotated) .chip-room { margin-right: auto; }
+  html:not(.rotated) .hud { position: static; grid-area: hud; flex-direction: row; align-items: center; padding: 8px 120px 0 10px; gap: 8px; }
   html:not(.rotated) .hud-btn { width: 38px; height: 38px; border-radius: 11px; font-size: 1.05rem; }
-  html:not(.rotated) .hud-exit { top: 8px; left: 10px; }
+  html:not(.rotated) .hud-exit { top: 8px; right: 10px; }
   html:not(.rotated) .seat-avatar { width: 44px; height: 44px; border-width: 3px; }
   html:not(.rotated) .seat-name { font-size: 0.82rem; max-width: 80px; }
   html:not(.rotated) .fan { width: 52px; height: 22px; margin-top: -10px; }
@@ -659,15 +826,32 @@ html.compact .favor-paw-label { font-size: 0.7rem; max-width: 120px; padding: 0.
   html:not(.rotated) .card.is-selected { transform: translateY(-16px) scale(1.04); }
 }
 /* ---------- Lá bị Che Mắt: sương ma mị phủ kín ---------- */
-/* Hết bị Che Mắt: sương lóe sáng rồi vỡ thành bụi sao lấp lánh bay lên, lộ dần mặt lá */
-.card-unfog { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; animation: unfog 0.9s ease-out forwards; }
+/* Hết bị Che Mắt: sương trôi lên rồi tan, vệt sáng lướt chéo qua mặt lá. Chỉ transform / opacity (lớp riêng trên card đồ hoạ). */
+.card-unfog {
+  position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; will-change: transform, opacity;
+  animation: unfog 0.75s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
 .card-unfog .card-fog { position: absolute; inset: 0; }
 @keyframes unfog {
-  0% { opacity: 1; filter: brightness(1); }
-  22% { opacity: 1; filter: brightness(1.9) saturate(1.3); }
-  70% { opacity: 0.15; filter: brightness(1.4); }
-  100% { opacity: 0; }
+  0% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-28%) scale(1.06); }
 }
+.card-unfog-sheen {
+  position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 2;
+}
+.card-unfog-sheen::before {
+  content: ''; position: absolute; top: -20%; bottom: -20%; left: 0; width: 45%; will-change: transform, opacity;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: translateX(-120%) skewX(-12deg); opacity: 0;
+  animation: unfogSheen 0.6s ease-out forwards; animation-delay: inherit;
+}
+@keyframes unfogSheen {
+  0% { transform: translateX(-120%) skewX(-12deg); opacity: 1; }
+  100% { transform: translateX(260%) skewX(-12deg); opacity: 0; }
+}
+/* Sương đứng yên (đang tan): bỏ làm mờ + chuyển động bên trong */
+.card-fog.is-still .fog-mist { filter: none; animation: none; opacity: 0.55; }
+
 .sparks { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
 .sparks i {
   position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); margin: calc(var(--s) / -2);
@@ -696,40 +880,35 @@ html.compact .favor-paw-label { font-size: 0.7rem; max-width: 120px; padding: 0.
 .fog-mist.m2 { top: 32%; animation-duration: 9s; animation-direction: alternate-reverse; opacity: 0.8; }
 .fog-mist.m3 { top: 66%; animation-duration: 6s; opacity: 0.65; }
 @keyframes fogDrift { from { transform: translateX(-14%) scaleY(0.85); } to { transform: translateX(14%) scaleY(1.15); } }
-.fog-eyes {
-  position: absolute; left: 50%; top: 40%; display: flex; gap: calc(var(--w) * 0.13); transform: translate(-50%, -50%);
-  animation: eyesFloat 4.5s ease-in-out infinite; animation-delay: var(--fog-delay);
+/* Tia lửa đầu ngòi của lá Mèo Nổ: chập chờn (chỉ transform) */
+.bomb-spark { transform-origin: center; transform-box: fill-box; animation: bombSpark 0.35s ease-in-out infinite alternate; }
+@keyframes bombSpark { to { transform: scale(1.25) rotate(18deg); } }
+@media (prefers-reduced-motion: reduce) { .bomb-spark { animation: none; } }
+/* Mắt tím giữa lá bị che: hình tĩnh */
+.fog-eye {
+  position: absolute; left: 50%; top: 42%; width: calc(var(--w) * 0.74); aspect-ratio: 1; margin: calc(var(--w) * -0.37) 0 0 calc(var(--w) * -0.37);
+  border-radius: 50%; box-shadow: 0 0 calc(var(--w) * 0.08) rgba(155, 92, 240, 0.7);
 }
-.fog-eyes i {
-  display: block; width: calc(var(--w) * 0.13); height: calc(var(--w) * 0.075); border-radius: 50%;
-  background: #d6fbff; box-shadow: 0 0 calc(var(--w) * 0.08) #7fe6ff, 0 0 calc(var(--w) * 0.16) rgba(127, 230, 255, 0.6);
-  animation: eyesBlink 5s infinite; animation-delay: var(--fog-delay);
-}
-@keyframes eyesFloat { 0%, 100% { transform: translate(-50%, -50%); opacity: 0.9; } 50% { transform: translate(-50%, -62%); opacity: 0.55; } }
-@keyframes eyesBlink { 0%, 44%, 50%, 100% { transform: scaleY(1); } 47% { transform: scaleY(0.1); } }
-.fog-q {
-  position: absolute; left: 0; right: 0; bottom: 12%; text-align: center; font-family: var(--font-display); font-weight: 800;
-  font-size: calc(var(--w) * 0.26); color: rgba(220, 205, 255, 0.35); text-shadow: 0 0 calc(var(--w) * 0.08) rgba(170, 140, 255, 0.8);
-  animation: fogPulse 3s ease-in-out infinite; animation-delay: var(--fog-delay);
-}
-@keyframes fogPulse { 50% { opacity: 0.35; } }
+.fog-eye svg { width: 100%; height: 100%; display: block; }
 
 /* ---------- Bố cục điện thoại (html.compact): xoay ngang thật HOẶC bàn chơi xoay sẵn bằng CSS — xem stage.ts ---------- */
 html.compact { --hand-w: 122px; --pile-w: 100px; }
-html.compact .table.wood { grid-template-rows: minmax(84px, 23%) minmax(0, 1fr) auto; }
+html.compact .table.wood { --seat-row-h: 96px; }
+html.compact .arc { --seat-pad: 56px; --seat-drop: 26px; }
 html.compact .seat-avatar { width: 44px; height: 44px; border-width: 3px; }
 html.compact .seat-name { font-size: 0.85rem; }
 html.compact .my-avatar { width: 52px; height: 52px; }
 html.compact .my-avatar .seat-avatar { width: 42px; height: 42px; }
-html.compact .hud { top: calc(8px + var(--safe-t)); right: calc(8px + var(--safe-r)); gap: 6px; }
-html.compact .hud-exit { top: calc(8px + var(--safe-t)); left: calc(8px + var(--safe-l)); }
+html.compact .hud { top: calc(8px + var(--safe-t)); left: calc(8px + var(--safe-l)); gap: 6px; }
+html.compact .hud-exit { top: calc(8px + var(--safe-t)); right: calc(8px + var(--safe-r)); }
 html.compact .hud-btn { width: 36px; height: 36px; font-size: 1rem; }
+html.compact .exit-btn { height: 34px; padding: 0 0.75rem 0 0.6rem; font-size: 0.8rem; }
 html.compact .center-row { padding: 4px 52px 4px; gap: 18px; }
 /* Điện thoại chật: bỏ nhãn "Lượt của bạn" (đã có vầng sáng + đồng hồ ở avatar, nút góc đổi thành Rút bài), chỉ giữ nhãn Dọn Rác */
 html.compact .turn-pill:not(.is-garbage) { display: none; }
 html.compact .turn-pill { bottom: calc(100% - 16px); padding: 0.15rem 0.8rem; font-size: 0.82rem; }
 /* Thảm gọn: bỏ tai, bỏ khung ô, nhãn gắn lên đầu lá → nhường chỗ cho lá cọc bài / bài đã đánh to hơn */
-html.compact .mat-zone { gap: 16px; padding: 10px 14px 6px; }
+html.compact .mat-zone { gap: calc(var(--pile-w) * 0.55); padding: 10px 14px 6px; }
 html.compact .table-mat { border-radius: 18px; box-shadow: 0 0 0 4px #67c39e, 0 8px 18px rgba(110, 50, 15, 0.3); }
 html.compact .table-mat::before { inset: 5px; border-radius: 14px; border-width: 2px; }
 html.compact .table-mat-ear { display: none; }
@@ -737,31 +916,44 @@ html.compact .table-mat-ear { display: none; }
 html.compact .ticker { left: auto; right: 8px; bottom: 2px; transform: none; max-width: 30%; font-size: 0.72rem; white-space: normal; line-height: 1.25; padding: 0.2rem 0.6rem; border-radius: 10px; }
 html.compact .tray { padding: 0; background: none; box-shadow: none; }
 html.compact .tray-label { z-index: 5; bottom: auto; top: -9px; font-size: 0.72rem; padding: 0 0.45rem; border-radius: 999px; background: rgba(30, 14, 4, 0.72); text-shadow: none; line-height: 1.5; }
-/* Lá to (122px) nhưng chìm 10% chiều cao; tay bài được phép đè lên mép dưới khu giữa bàn (vùng đệm trống không chặn chạm),
-   chạm vào thì nhô lên cho thấy trọn lá. */
-html.compact .hand { padding-top: 32px; min-height: calc(var(--hand-w) * 1.2 + 32px); margin-bottom: calc(var(--hand-w) * -0.12); pointer-events: none; }
 /* Bề ngang điện thoại hẹp: các lá chồng lên nhau thêm ~0.08 bề rộng mỗi bên (tối đa 0.3 → mỗi lá vẫn lộ ≥ 40%) */
 /* Điện thoại: tay bài đã có thao tác lướt riêng → ẩn thanh cuộn (lộ ra khi tay bài nâng lên trên thanh vuốt Home) */
 html.compact .hand { scrollbar-width: none; }
 html.compact .hand::-webkit-scrollbar { display: none; }
-html.compact .hand-slot { pointer-events: auto; margin: 0 calc(var(--hand-w) * max(-0.3, var(--overlap, -0.06) - 0.08)); }
+html.compact .hand-slot { margin: 0 calc(var(--hand-w) * max(-0.3, var(--overlap, -0.06) - 0.08)); }
 html.compact .hand-slot:first-child { margin-left: auto; }
 html.compact .hand-slot:last-child { margin-right: auto; }
-html.compact .hand-wrap { margin-top: -34px; }
 html.compact .hand-count { display: none; }
-html.compact .card.is-selected { transform: translateY(-18px); }
-html.compact .hand-slot:has(.card.is-selected) .hand-tag { top: -30px; }
-html.compact .hand-slot:has(.card.is-selected) .stack-count { transform: translateY(-18px); }
 /* Nút góc gọn: nhãn ngắn (Rút / Chờ / Chặn / Gỡ / Nổ), bỏ dòng phụ — nhường chỗ cho tay bài */
 html.compact .btn-draw { min-height: 42px; min-width: 64px; padding-left: 0.7rem; padding-right: 0.7rem; font-size: 1rem; margin-bottom: 14px; }
 html.compact .btn-draw-sub { display: none; }
 html.compact .lbl-long { display: none; }
 html.compact .lbl-short { display: inline; }
-/* Avatar của mình rời khỏi hàng dưới, nằm góc trái ngay trên tay bài → tay bài dùng sát mép trái */
-html.compact .me { grid-template-columns: minmax(0, 1fr) auto; padding-left: 2px; }
-html.compact .my-seat { position: absolute; left: 8px; bottom: calc(100% + 2px); padding-bottom: 0; }
+/* Avatar của mình ở góc dưới bên trái, tay bài bắt đầu ngay bên phải */
+html.compact .me { --hand-sink: 0.4; gap: 4px; padding-left: calc(6px + var(--safe-l)); }
+html.compact .my-seat { padding-bottom: 8px; }
 html.compact .my-seat .seat-name { font-size: 0.78rem; }
 html.compact .my-seat .stopwatch { right: -28px; top: 14px; width: 40px; height: 44px; }
+html.compact .lobby-room { gap: 8px; padding: calc(8px + var(--safe-t)) calc(10px + var(--safe-r)) calc(8px + var(--safe-b)) calc(10px + var(--safe-l)); }
+html.compact .lobby-chip { padding: 0.3rem 0.7rem; font-size: 0.85rem; }
+html.compact .lobby-seats { gap: 8px; }
+html.compact .lobby-seat { padding: 8px 6px; border-radius: 14px; }
+html.compact .lobby-seat-name { font-size: 0.85rem; }
+html.compact .lobby-seat-status { font-size: 0.72rem; padding: 0.1rem 0.5rem; }
+html.compact .lobby-bottom .btn { min-height: 40px; padding-top: 0.3rem; padding-bottom: 0.3rem; font-size: 0.9rem; }
+html.compact .lobby-main .btn-big { min-width: 130px; }
+html.compact .home-room { gap: 16px; padding: calc(8px + var(--safe-t)) calc(10px + var(--safe-r)) calc(8px + var(--safe-b)) calc(10px + var(--safe-l)); }
+html.compact .home-hud { top: calc(8px + var(--safe-t)); right: calc(8px + var(--safe-r)); gap: 6px; }
+html.compact .home-room .hero-cards { zoom: 0.72; }
+html.compact .home-room .logo { font-size: 2.6rem; }
+html.compact .home-room .tagline { font-size: 0.85rem; margin-top: 0.3rem; }
+html.compact .home-panel { padding: 0.8rem; gap: 0.6rem; margin-top: 44px; max-height: calc(100% - 44px); }
+html.compact .home-panel .field { flex-direction: row; align-items: center; gap: 0.6rem; white-space: nowrap; }
+html.compact .home-panel .field input { flex: 1; min-width: 0; padding-top: 0.45rem; padding-bottom: 0.45rem; }
+html.compact .home-panel .notice { padding: 0.4rem 0.7rem; font-size: 0.85rem; }
+html.compact .home-menu { gap: 0.45rem; }
+html.compact .home-menu .btn-big { min-height: 40px; font-size: 0.95rem; }
+html.compact .home-menu .btn-ghost { min-height: 34px; padding-top: 0.2rem; padding-bottom: 0.2rem; font-size: 0.85rem; }
 html.compact .modal-body { padding: 0.7rem; gap: 0.5rem; }
 html.compact .modal-head { padding: 0.6rem 0.9rem; }
 
@@ -772,6 +964,8 @@ html.rotated .game-stage {
   transform-origin: 0 0; transform: translateX(var(--screen-w, 100vw)) rotate(90deg);
 }
 html.rotated .modal { max-height: calc(var(--screen-w, 100vw) - 24px); }
+/* Màn có nội dung dài (thiết lập, bộ sưu tập lá): cuộn bên trong sân khấu (kể cả khi đang xoay) */
+.game-stage.is-scroll, html.rotated .game-stage.is-scroll { overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 
 
 @media (prefers-reduced-motion: reduce) {
@@ -854,6 +1048,13 @@ html.rotated .modal { max-height: calc(var(--screen-w, 100vw) - 24px); }
 .flight-face svg { width: 100%; height: 100%; display: block; }
 .flight-inner.has-flip .flight-face.back { transform: rotateY(180deg); }
 .hand-slot.is-arriving { visibility: hidden; }
+/* Lá mới về tay (bấm Rút, được cho…): chỗ của nó tách dần ra; lá kéo thả từ cọc thì khe đã mở sẵn (.from-gap) */
+.hand-slot.is-arriving:not(.from-gap) { animation: slotOpen 0.24s cubic-bezier(0.3, 0.8, 0.3, 1); }
+@keyframes slotOpen { from { margin-left: calc(var(--hand-w) * -0.5); margin-right: calc(var(--hand-w) * -0.5); } }
+/* Kéo lá từ cọc vào tay: các lá dạt ra mở khe trống đúng chỗ sẽ chèn lá */
+.hand-slot.gap-before { padding-left: calc(var(--hand-w) * var(--draw-gap)); }
+.hand-slot.gap-after { padding-right: calc(var(--hand-w) * var(--draw-gap)); }
+.hand.is-gapping .hand-slot { transition: padding 0.2s cubic-bezier(0.3, 0.8, 0.3, 1); }
 /* Kéo lá xếp lại thứ tự: vạch xanh chỗ lá sẽ được chèn vào */
 .hand-slot.insert-before::before, .hand-slot.insert-after::after {
   content: ''; position: absolute; top: -8px; bottom: 6%; width: 5px; border-radius: 3px; z-index: 8; pointer-events: none;
@@ -882,7 +1083,7 @@ html.rotated .modal { max-height: calc(var(--screen-w, 100vw) - 24px); }
   transition: transform 0.2s;
 }
 .hand-slot:has(.card.is-selected) { z-index: 7; }
-.hand-slot:has(.card.is-selected) .stack-count { transform: translateY(-22px); }
+.hand-slot:has(.card.is-selected) .stack-count { transform: translateY(calc(-1 * var(--lift))); }
 .card.is-hidden { visibility: hidden; }
 
 .flight.is-showcase { z-index: 1; filter: drop-shadow(0 16px 26px rgba(0, 0, 0, 0.55)); }
@@ -939,7 +1140,7 @@ html.rotated .modal { max-height: calc(var(--screen-w, 100vw) - 24px); }
   padding: 1px 7px; border-radius: 8px; background: #f2b705; color: #2b2238; font-size: 0.68rem; font-weight: 900; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
 }
 .hand-tag-bomb { background: #2b2b33; color: #ffb02e; border: 1px solid #ff7a3c; }
-.hand-slot:has(.card.is-selected) .hand-tag { top: -34px; }
+.hand-slot:has(.card.is-selected) .hand-tag { top: calc(-12px - var(--lift)); }
 
 .reorder-grab { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; border-radius: 10px; }
 .future-item.is-dragging .reorder-grab { cursor: grabbing; transform: scale(1.12) rotate(-3deg); filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.5)); }
@@ -957,7 +1158,6 @@ html.rotated .modal { max-height: calc(var(--screen-w, 100vw) - 24px); }
 .place-at input::-webkit-inner-spin-button, .place-at input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .place-at .btn-step { width: 2.2rem; height: 2.2rem; min-height: 0; padding: 0; font-size: 1.15rem; border-radius: 50%; }
 .place-at .btn-primary { min-height: 0; padding: 0.45rem 1.1rem; }
-.lobby-in { text-align: center; margin: 0.4rem 0 0.8rem; }
 
 .badge-taker { right: -10px; bottom: -6px; background: #8e44ad; color: #fff; font-size: 0.85rem; }
 .marked-cards { display: flex; gap: 2px; margin-top: 2px; }

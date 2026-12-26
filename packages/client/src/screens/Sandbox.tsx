@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { GameTable } from '../game/GameTable';
 import { ReorderFuture } from '../game/Modals';
 import { LocalSession } from '../session/local';
+import { Home } from './Home';
 
 /**
  * Màn giả lập CHỈ DÙNG KHI DEV (?sandbox=reorder): dựng ván bằng engine thật rồi đặt thẳng vào
@@ -10,6 +11,8 @@ import { LocalSession } from '../session/local';
  */
 export function Sandbox({ name }: { name: string }) {
   const [round, setRound] = useState(0);
+  // Màn chính (không cần rời phòng đang ở): ?sandbox=home, thêm &notice=1 để xem dòng thông báo. Chỉ để xem — bấm nút nào cũng về trang thật
+  if (name === 'home') return <Home name="Bạn" onName={() => {}} onAction={() => location.assign('/')} onlineAvailable notice={new URLSearchParams(location.search).has('notice') ? 'Bạn đã bị đưa ra khỏi phòng do mất kết nối quá lâu.' : undefined} />;
   const { state } = createGame(createGameConfig(), [{ id: 'me', name: 'Bạn' }, { id: 'bot', name: 'Bé Na' }], { gameId: 'sandbox', rng: seededRng(7), now: Date.now() });
   if (name === 'reorder') {
     const top = state.drawPile.slice(0, 5);
@@ -30,18 +33,18 @@ export function Sandbox({ name }: { name: string }) {
       </div>
     );
   }
-  if (name === 'blind' || name === 'blindbomb' || name === 'target' || name === 'cards' || name === 'combo' || name === 'cards2' || name === 'nope' || name === 'doom' || name === 'favor' || name === 'seer' || name === 'defuse' || name === 'bomb' || name === 'many') return <TableSandbox name={name} />;
+  if (name === 'blind' || name === 'blindbomb' || name === 'target' || name === 'cards' || name === 'cards2' || name === 'nope' || name === 'doom' || name === 'favor' || name === 'seer' || name === 'defuse' || name === 'bomb' || name === 'many') return <TableSandbox name={name} />;
   return <div className="screen">Sandbox không biết "{name}"</div>;
 }
 
 /** Bàn chơi thật (LocalSession) được dựng sẵn vào một tình huống. */
-function TableSandbox({ name }: { name: 'blind' | 'blindbomb' | 'target' | 'cards' | 'combo' | 'cards2' | 'nope' | 'doom' | 'favor' | 'seer' | 'defuse' | 'bomb' | 'many' }) {
+function TableSandbox({ name }: { name: 'blind' | 'blindbomb' | 'target' | 'cards' | 'cards2' | 'nope' | 'doom' | 'favor' | 'seer' | 'defuse' | 'bomb' | 'many' }) {
   const [session] = useState(
     () =>
       new LocalSession({
         humanName: 'Bạn',
         botCount: Number(new URLSearchParams(location.search).get('bots')) || 2,
-        rules: { timeouts: { turnMs: 0, defuseMs: 0, bombMs: 7000 }, ...(name === 'combo' ? { combos: { pair: true, threeOfAKind: true } } : {}) },
+        rules: { timeouts: { turnMs: 0, defuseMs: 0, bombMs: 7000 } },
         devSetup: (s) => {
           s.currentPlayerId = 'you';
           if (name === 'blind') s.blinded = ['you'];
@@ -77,10 +80,6 @@ function TableSandbox({ name }: { name: 'blind' | 'blindbomb' | 'target' | 'card
             const i = s.drawPile.findIndex((c) => c.cardId === 'exploding_kitten');
             s.drawPile.unshift(...s.drawPile.splice(i, 1));
             s.currentPlayerId = s.players.find((p) => p.id !== 'you')!.id;
-          }
-          if (name === 'combo') {
-            const me = s.players.find((p) => p.id === 'you')!;
-            me.hand = ['cat_mun', 'cat_mun', 'cat_beo', 'cat_beo', 'cat_beo'].map((id, i) => ({ iid: `sb-${id}-${i}`, cardId: id }));
           }
           if (name === 'cards') {
             // Lượt mình, cầm đủ các lá mới; Mèo Hố Đen nằm trên cùng cọc
@@ -127,5 +126,5 @@ function TableSandbox({ name }: { name: 'blind' | 'blindbomb' | 'target' | 'card
         },
       }),
   );
-  return <GameTable session={session} onExit={() => location.assign('/')} />;
+  return <GameTable session={session} onExit={() => location.assign('/')} onBackToLobby={() => location.assign('/')} />;
 }

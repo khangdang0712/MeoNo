@@ -1,15 +1,15 @@
+import { Stage } from './game/LandscapeStage';
 import { lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Modal } from './game/Modals';
-import { InAppNotice } from './screens/InAppNotice';
 import { MusicToggle } from './game/MusicToggle';
 import { Home, type HomeAction } from './screens/Home';
-import { LocalSetup } from './screens/LocalSetup';
-import { CreateRoom, JoinRoom, Lobby } from './screens/Online';
+import { LocalSetup, type LocalSetupValue } from './screens/LocalSetup';
+import { JoinRoom, Lobby } from './screens/Online';
 import { toOverrides } from './screens/RuleOptions';
 import type { LocalSession } from './session/local';
 import { getOnlineClient, storageKey } from './session/online';
 
-type Screen = 'home' | 'local-setup' | 'local-game' | 'create' | 'join' | 'gallery';
+type Screen = 'home' | 'local-setup' | 'local-game' | 'join' | 'gallery';
 
 function loadName(): string {
   try {
@@ -41,10 +41,19 @@ export function App() {
   const nameRef = useRef(name);
   nameRef.current = name;
   const [local, setLocal] = useState<LocalSession | null>(null);
+  /** Thiết lập ván chơi với máy gần nhất — rời ván về phòng chờ thì giữ nguyên số máy, luật, tốc độ. */
+  const lastLocal = useRef<LocalSetupValue | undefined>(undefined);
   const online = getOnlineClient(() => nameRef.current.trim() || 'Mèo ẩn danh');
   const os = useSyncExternalStore(online.subscribeState, online.getState);
   const snap = useSyncExternalStore(online.subscribe, online.getSnapshot);
   const [notice, setNotice] = useState<string | undefined>();
+  /** Online: đã rời bàn giữa ván (máy chơi thay) → ở phòng chờ tới khi bấm Vào chơi tiếp hoặc ván kết thúc. */
+  const [waitInLobby, setWaitInLobby] = useState(false);
+  const roomStatus = os.room?.status;
+  // Cả phòng đã về phòng chờ (hoặc đã rời phòng) → thôi trạng thái chờ
+  useEffect(() => {
+    if (roomStatus !== 'PLAYING' && roomStatus !== 'FINISHED') setWaitInLobby(false);
+  }, [roomStatus]);
 
   useEffect(() => {
     try {
@@ -73,7 +82,7 @@ export function App() {
     if (roomParam) history.replaceState(null, '', location.pathname + location.search.replace(/[?&]room=[^&]*/, '').replace(/^&/, '?'));
   };
 
-  const onlineContext = !!os.room || screen === 'create' || screen === 'join';
+  const onlineContext = !!os.room || screen === 'join';
   const banner = !onlineContext ? null : os.conn === 'reconnecting' || os.conn === 'connecting' ? (
       <div className="conn-banner">Mất kết nối — đang kết nối lại…</div>
     ) : os.conn === 'replaced' ? (
@@ -94,18 +103,38 @@ export function App() {
     </Modal>
   );
 
-  if (screen === 'gallery') return <Gallery onBack={() => goHome()} />;
+  if (screen === 'gallery')
+    return (
+      <Stage scroll>
+        <Gallery onBack={() => goHome()} />
+      </Stage>
+    );
   // Màn giả lập để kiểm tra giao diện — chỉ có khi chạy dev, bị loại khỏi bản build
   if (import.meta.env.DEV && params.get('sandbox')) return <Sandbox name={params.get('sandbox')!} />;
 
   // ----- Chế độ local -----
   if (screen === 'local-game' && local)
-    return <GameTable session={local} onExit={() => goHome()} onPlayAgain={() => local.restart()} playAgainLabel="Chơi ván mới" exitLabel="Về trang chủ" />;
+    return (
+      <GameTable
+        session={local}
+        onExit={() => goHome()}
+        onBackToLobby={() => {
+          local.stop();
+          setLocal(null);
+          setScreen('local-setup');
+        }}
+        onPlayAgain={() => local.restart()} playAgainLabel="Chơi ván mới"
+        exitLabel="Về trang chủ"
+      />
+    );
   if (screen === 'local-setup')
     return (
       <LocalSetup
+        name={name}
+        initial={lastLocal.current}
         onBack={() => goHome()}
         onStart={(bots, rules, speed) => {
+          lastLocal.current = { bots, rules, speed };
           void loadLocal().then(({ LocalSession }) => {
             setLocal(new LocalSession({ humanName: name.trim() || 'Bạn', botCount: bots, rules: toOverrides(rules), speed }));
             setScreen('local-game');
@@ -118,8 +147,9 @@ export function App() {
   const room = os.room;
   if (room) {
     const view = snap.view;
-    // Ván kết thúc → bảng kết quả hiện vài giây rồi server tự đưa cả phòng về phòng chờ
-    const showTable = room.status !== 'LOBBY';
+    // Ván kết thúc → bảng kết quả hiện vài giây rồi server tự đưa cả phòng về phòng chờ.
+    // Rời bàn giữa ván: chờ ở phòng chờ, máy chơi thay mình; bấm "Vào chơi tiếp" để quay lại bàn.
+    const showTable = room.status !== 'LOBBY' && !waitInLobby;
     if (showTable && view)
       return (
         <>
@@ -131,10 +161,18 @@ export function App() {
               online.leaveRoom();
               goHome();
             }}
+            onBackToLobby={() => {
+              if (room.status === 'FINISHED') online.returnToLobby();
+              else {
+                online.stepAway(true);
+                setWaitInLobby(true);
+              }
+            }}
             onPlayAgain={() => {
               if (room.status === 'FINISHED') online.returnToLobby();
             }}
             playAgainLabel="Về phòng chờ"
+            leaveNote="Máy sẽ chơi thay bạn trong lúc bạn ở phòng chờ. Muốn chơi lại thì bấm “Vào chơi tiếp” ở phòng chờ."
             lobbyAt={room.lobbyAt}
           />
           {errorModal}
@@ -143,16 +181,23 @@ export function App() {
     return (
       <>
         {banner}
-        <InAppNotice />
-        <MusicToggle className="music-fab" />
         <Lobby
           room={room}
           myId={os.playerId}
+          onWatch={
+            room.status !== 'LOBBY' && view
+              ? () => {
+                  online.stepAway(false);
+                  setWaitInLobby(false);
+                }
+              : undefined
+          }
           onReady={(r) => online.setReady(r)}
           onStart={() => online.start()}
           onAddBot={() => online.addBot()}
           onRemoveBot={(id) => online.removeBot(id)}
           onRules={(rules) => online.setRules(rules)}
+          onRoom={(change) => online.setRoom(change)}
           onLeave={() => {
             online.leaveRoom();
             goHome();
@@ -166,7 +211,7 @@ export function App() {
   const onHome = (a: HomeAction) => {
     setNotice(undefined);
     if (a === 'local') setScreen('local-setup');
-    if (a === 'create') setScreen('create');
+    if (a === 'create') online.createRoom();
     if (a === 'join') setScreen('join');
     if (a === 'quick') online.quickMatch();
     if (a === 'gallery') setScreen('gallery');
@@ -175,12 +220,12 @@ export function App() {
   return (
     <>
       {banner}
-      <InAppNotice />
-      <MusicToggle className="music-fab" />
-      {screen === 'create' ? (
-        <CreateRoom onBack={() => goHome()} onCreate={(max, isPublic, rules) => online.createRoom(max, isPublic, rules)} />
-      ) : screen === 'join' ? (
-        <JoinRoom initialCode={roomParam} onBack={() => goHome()} onJoin={(code) => online.joinRoom(code)} />
+      {/* Màn chính có nút 🔊 riêng trên thanh góc; vào phòng dùng nút nổi (trong sân khấu để xoay cùng màn) */}
+      {screen === 'join' ? (
+        <Stage>
+          <MusicToggle className="music-fab" />
+          <JoinRoom initialCode={roomParam} onBack={() => goHome()} onJoin={(code) => online.joinRoom(code)} />
+        </Stage>
       ) : (
         <Home name={name} onName={setName} onAction={onHome} onlineAvailable={os.conn === 'open'} notice={notice} />
       )}

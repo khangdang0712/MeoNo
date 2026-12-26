@@ -1,4 +1,4 @@
-import type { RuleOverrides } from '@meo-no/engine';
+import { DEFAULT_RULES, type RuleOverrides } from '@meo-no/engine';
 import { PROTOCOL_VERSION, type C2S, type RoomInfo, type S2C } from '@meo-no/protocol';
 import { SnapshotStore } from './store';
 import type { GameSession, Intent } from './types';
@@ -74,8 +74,13 @@ export class OnlineClient extends SnapshotStore implements GameSession {
   }
 
   // ---------- Lệnh ----------
-  createRoom(maxPlayers: number, isPublic: boolean, rules: RuleOverrides) {
-    this.raw({ t: 'create_room', maxPlayers, isPublic, rules });
+  /** Tạo phòng với thiết lập mặc định (đủ ghế, riêng tư, luật gốc) — chủ phòng chỉnh tiếp ở phòng chờ. */
+  createRoom() {
+    this.raw({ t: 'create_room', maxPlayers: DEFAULT_RULES.maxPlayers, isPublic: false, rules: {} });
+  }
+  /** Chủ phòng đổi ổ khoá công khai / riêng tư hoặc số ghế mở. */
+  setRoom(change: { isPublic?: boolean; maxPlayers?: number }) {
+    this.raw({ t: 'set_room', ...change });
   }
   joinRoom(code: string) {
     this.raw({ t: 'join_room', code: code.trim().toUpperCase() });
@@ -86,6 +91,10 @@ export class OnlineClient extends SnapshotStore implements GameSession {
   leaveRoom() {
     this.raw({ t: 'leave_room' });
     this.setState({ room: null, leftReason: 'left' });
+  }
+  /** Rời bàn về phòng chờ giữa ván (máy chơi thay) / quay lại bàn tự chơi tiếp. */
+  stepAway(away: boolean) {
+    this.raw({ t: 'step_away', away });
   }
   setReady(ready: boolean) {
     this.raw({ t: 'set_ready', ready });
